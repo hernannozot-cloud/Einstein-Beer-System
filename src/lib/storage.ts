@@ -1,7 +1,8 @@
 // Guarda las recetas en el navegador (localStorage). No necesita servidor ni cuenta.
-import type { Recipe, WaterProfile } from './types';
+import type { Malt, Recipe, WaterProfile } from './types';
 import { newId } from './id';
 import { defaultWater } from './water';
+import { defaultMalts } from '../data/malts';
 
 const KEY = 'ebs.recipes.v1';
 
@@ -68,4 +69,27 @@ export function loadWaterProfiles(): WaterProfile[] {
 
 export function saveWaterProfiles(profiles: WaterProfile[]): void {
   localStorage.setItem(WATER_KEY, JSON.stringify(profiles));
+}
+
+// Catálogo de maltas del usuario. La primera vez se llena con el catálogo base.
+const MALTS_KEY = 'ebs.malts.v1';
+
+export function loadMalts(): Malt[] {
+  try {
+    const raw = localStorage.getItem(MALTS_KEY);
+    if (raw) return JSON.parse(raw) as Malt[];
+  } catch {
+    // Dato corrupto: se vuelve al catálogo base.
+  }
+  return defaultMalts();
+}
+
+/** Maltas del catálogo base que el usuario todavía no tiene (por id). */
+export function missingBaseMalts(current: Malt[]): Malt[] {
+  const have = new Set(current.map((m) => m.id));
+  return defaultMalts().filter((m) => !have.has(m.id));
+}
+
+export function saveMalts(malts: Malt[]): void {
+  localStorage.setItem(MALTS_KEY, JSON.stringify(malts));
 }

@@ -6,6 +6,8 @@ export type FermentableType = 'grain' | 'extract' | 'sugar' | 'adjunct';
 
 export interface Fermentable {
   id: string;
+  /** Malta del catálogo de la que se copió (opcional: las recetas viejas no lo tienen). */
+  maltId?: string;
   name: string;
   type: FermentableType;
   /** Cantidad en kg. */
@@ -14,6 +16,35 @@ export interface Fermentable {
   ppg: number;
   /** Color en grados Lovibond. */
   colorLovibond: number;
+}
+
+export type MaltCategory =
+  | 'base' | 'wheat' | 'kilned' | 'caramel' | 'roasted' | 'acid' | 'smoked' | 'adjunct' | 'extract' | 'sugar';
+
+/** Malta (o fermentable) del catálogo del usuario, con los datos de la ficha técnica de la maltería. */
+export interface Malt {
+  id: string;
+  name: string;
+  /** Maltería o marca, ej. Weyermann, Castle, Briess. */
+  maltster: string;
+  /** País de origen. */
+  origin: string;
+  category: MaltCategory;
+  /** Color en grados Lovibond (la app muestra también SRM y EBC). */
+  colorLovibond: number;
+  /** Extracto en base seca, molienda fina (FGDB), en %. */
+  extractPct: number;
+  /** Humedad en %. */
+  moisturePct: number;
+  /** Poder diastásico en °Lintner (0 en caramelo, tostadas, extractos y azúcares). */
+  diastaticLintner: number;
+  /** Uso máximo recomendado en % del total de fermentables. */
+  maxUsePct: number;
+  /** Precio por kg en tu moneda. 0 = sin precio. */
+  pricePerKg: number;
+  /** kg que tienes en bodega. 0 = no llevas inventario de esta malta. */
+  stockKg: number;
+  notes: string;
 }
 
 export type HopUse = 'boil' | 'whirlpool' | 'dryhop';

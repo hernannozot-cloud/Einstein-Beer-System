@@ -12,6 +12,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
 - Comparación contra los rangos de los **110 estilos de la guía BJCP 2021**.
 - **Perfil de agua** (menú): alta de tus análisis de agua con nombre, fuente (red municipal, lluvia, manantial, pozo), pH, cationes y aniones en mg/L, con chequeo de balance iónico.
+- **Maltas** (menú lateral): catálogo editable con ~140 maltas de Weyermann, Château, Briess, BestMalz, Viking, Crisp, Simpsons, Dingemans, Rahr, Gladfield, Malteurop, Avangard y genéricas; tipo (base, trigo, especial de horno, caramelo, tostada, ácida, ahumada, adjunto, extracto, azúcar), color en °Lovibond con SRM/EBC, extracto FGDB, humedad, poder diastásico, uso máximo, precio y stock. En la receta avisa si te pasas del uso máximo, si no alcanza el poder diastásico o el stock, y suma el costo de las maltas.
 - **Agua y sales**: agua de partida y objetivo (Ca, Mg, Na, Cl, SO₄, HCO₃) con perfiles predefinidos editables y perfiles propios guardados; gramos de yeso, cloruro de calcio, Epsom, sal y bicarbonato repartidos entre macerado y lavado; ratio sulfato/cloruro; **pH de macerado estimado** y ácido láctico sugerido.
 
 Pendiente (siguiente etapa): costeo.
@@ -42,6 +43,9 @@ Todas las unidades son métricas (L, kg, g, °C).
 | FG | 1 + (OG − 1) × (1 − atenuación) | Atenuación aparente de la ficha de la levadura. |
 | ABV | (OG − FG) × 131.25 | Fórmula estándar; pierde precisión arriba de ~8 %. |
 | IBU | Tinseth | Densidad de hervor = promedio entre pre-hervor y OG. Pellet +10 % de utilización. Dry hop = 0. Whirlpool se calcula con sus minutos como si fuera hervor (sobreestima). |
+| PPG de una malta | 46.214 × FGDB % × (1 − humedad %) | No resta la diferencia molienda fina/gruesa (≈1.5 %): queda dentro de tu eficiencia. Valores del catálogo base aproximados: corrígelos con la hoja de análisis de tu lote. |
+| Color de malta | SRM = 1.3546 × °L − 0.76; EBC = SRM × 1.97 | Se guarda en °L. |
+| Poder diastásico | promedio ponderado de lo que se macera | Aviso si baja de 35 °Lintner (supuesto). °WK ≈ 3.5 × °L − 16. |
 | SRM | Morey: 1.4922 × MCU^0.6859 | EBC = SRM × 1.97. |
 | Levadura | tasa × mL × °Plato | Tasa automática: ale 0.75 (1.0 si OG > 1.060), lager 1.5 (2.0 si OG > 1.060) millones/mL/°P. Seca: 15 mil millones de células por gramo (supuesto editable). Líquida: 100 mil millones por sobre, ajustar viabilidad (~0.7 % menos por día desde su fabricación). |
 | Sales | ppm = g / L × aporte de cada sal | Formas hidratadas: CaSO₄·2H₂O, CaCl₂·2H₂O, MgSO₄·7H₂O. Las sales se calculan para el agua total y se reparten por volumen, así macerado y lavado quedan con el mismo perfil. Sugerencia secuencial: Epsom → Mg, bicarbonato → HCO₃, NaCl → Na, yeso → SO₄, CaCl₂ → Cl; el Ca queda como resultado. Las sales no bajan iones (para eso, diluir). |
@@ -59,6 +63,7 @@ src/lib/calc.ts       motor de cálculos (funciones puras, con pruebas en calc.t
 src/lib/scale.ts      escalado de recetas
 src/lib/styles.ts     estilos BJCP y comparación de rangos
 src/lib/water.ts      agua, sales y pH de macerado (pruebas en water.test.ts)
+src/lib/malts.ts      catálogo de maltas: PPG, color, chequeos de la receta (pruebas en malts.test.ts)
 src/data/             estilos BJCP 2021, catálogo de ingredientes y perfiles de agua
 src/components/       interfaz (React)
 ```

@@ -1,16 +1,20 @@
 import { useState } from 'react';
-import type { Fermentable, FermentableType, Hop, HopForm, HopUse, Recipe, Yeast } from '../lib/types';
+import type { Fermentable, FermentableType, Hop, HopForm, HopUse, Malt, Recipe, Yeast } from '../lib/types';
 import { computeRecipe, hopIbu, srmToHex } from '../lib/calc';
 import { BJCP_STYLES, findStyle } from '../lib/styles';
 import { scaleRecipe } from '../lib/scale';
 import { newId } from '../lib/id';
-import { FERMENTABLES, HOPS, YEASTS } from '../data/ingredients';
+import { HOPS, YEASTS } from '../data/ingredients';
+import { MaltPicker } from './MaltPicker';
+import { checkMalts, findMalt, MIN_DIASTATIC_LINTNER, maltToFermentable } from '../lib/malts';
 import { NumField } from './NumField';
 import { StylePanel } from './StylePanel';
 import { WaterPanel } from './WaterPanel';
 
 interface Props {
   recipe: Recipe;
+  /** Catálogo de maltas del usuario (sección Maltas). */
+  malts: Malt[];
   onChange: (r: Recipe) => void;
   onCreate: (r: Recipe) => void;
   onDelete: () => void;
@@ -21,7 +25,7 @@ const FERM_TYPES: Record<FermentableType, string> = {
 };
 const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool', dryhop: 'Dry hop' };
 
-export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props) {
+export function RecipeEditor({ recipe: r, malts, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
   const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => onChange({ ...r, [k]: v });
@@ -32,10 +36,11 @@ export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props)
     set('hops', r.hops.map((h) => (h.id === id ? { ...h, ...patch } : h)));
   const setYeast = (patch: Partial<Yeast>) => set('yeast', { ...r.yeast, ...patch });
 
-  const addFerm = (name: string) => {
-    const t = FERMENTABLES.find((f) => f.name === name);
-    if (t) set('fermentables', [...r.fermentables, { ...t, id: newId(), amountKg: 1 }]);
+  const addFerm = (id: string) => {
+    const m = malts.find((x) => x.id === id);
+    if (m) set('fermentables', [...r.fermentables, maltToFermentable(m, 1)]);
   };
+  const maltCheck = checkMalts(r.fermentables, malts);
   const addHop = (name: string) => {
     const t = HOPS.find((h) => h.name === name);
     if (t) set('hops', [...r.hops, { ...t, id: newId(), amountG: 20, timeMin: 60, use: 'boil', form: 'pellet' }]);
@@ -89,7 +94,10 @@ export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props)
                   </select>
                 </td>
                 <td><NumField value={f.amountKg} onChange={(v) => setFerm(f.id, { amountKg: v })} /></td>
-                <td className="num">{stats.totalGrainKg ? ((f.amountKg / stats.totalGrainKg) * 100).toFixed(1) : '0'}</td>
+                <td className={`num ${maltCheck.overMaxUse.some((o) => o.name === findMalt(f, malts)?.name) ? 'warn-text' : ''}`}
+                  title={findMalt(f, malts)?.maxUsePct ? `Uso máximo recomendado: ${findMalt(f, malts)!.maxUsePct} %` : undefined}>
+                  {stats.totalGrainKg ? ((f.amountKg / stats.totalGrainKg) * 100).toFixed(1) : '0'}
+                </td>
                 <td><NumField value={f.ppg} onChange={(v) => setFerm(f.id, { ppg: v })} /></td>
                 <td>
                   <span className="swatch" style={{ background: srmToHex(f.colorLovibond) }} />
@@ -100,10 +108,8 @@ export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props)
             ))}
           </tbody>
         </table>
-        <select value="" onChange={(e) => addFerm(e.target.value)}>
-          <option value="">+ Agregar fermentable…</option>
-          {FERMENTABLES.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
-        </select>
+        <MaltPicker malts={malts} onPick={addFerm} />
+        <MaltWarnings check={maltCheck} />
       </section>
 
       <section className="card">
@@ -197,6 +203,39 @@ export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props)
         <h2>Notas</h2>
         <textarea value={r.notes} rows={4} onChange={(e) => set('notes', e.target.value)} />
       </section>
+    </div>
+  );
+}
+
+function MaltWarnings({ check: c }: { check: ReturnType<typeof checkMalts> }) {
+  const money = (n: number) => n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (
+    <div className="malt-checks">
+      {c.diastaticLintner !== null && (
+        <p className={c.diastaticLintner >= MIN_DIASTATIC_LINTNER ? 'ok-text' : 'warn-text'}>
+          Poder diastásico del macerado: {c.diastaticLintner.toFixed(0)} °Lintner
+          {c.diastaticLintner >= MIN_DIASTATIC_LINTNER
+            ? ' (alcanza para convertir).'
+            : ` (menos de ${MIN_DIASTATIC_LINTNER}: puede que no convierta todo el almidón; sube la malta base).`}
+          {c.unknownDp.length > 0 && ` Sin dato para: ${c.unknownDp.join(', ')}.`}
+        </p>
+      )}
+      {c.overMaxUse.map((o) => (
+        <p key={o.name} className="warn-text">
+          {o.name} está al {o.pct.toFixed(1)} % del total; la maltería recomienda hasta {o.maxPct} %.
+        </p>
+      ))}
+      {c.shortStock.map((s) => (
+        <p key={s.name} className="warn-text">
+          Te faltan {(s.needKg - s.haveKg).toFixed(2)} kg de {s.name} (necesitas {s.needKg.toFixed(2)}, tienes {s.haveKg.toFixed(2)}).
+        </p>
+      ))}
+      {c.cost > 0 && (
+        <p className="hint">
+          Costo de maltas según tu catálogo: ${money(c.cost)}
+          {c.unpriced.length > 0 && ` (sin precio: ${c.unpriced.join(', ')})`}.
+        </p>
+      )}
     </div>
   );
 }
