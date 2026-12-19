@@ -1,0 +1,57 @@
+<p align="center"><img src="docs/logo.png" alt="Einstein &amp; Nozot" width="480"></p>
+
+# Einstein Beer System
+
+Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.1: base del sistema y calculadora de recetas.
+
+## Qué hace hoy
+
+- Crear, editar, duplicar por escalado y borrar recetas (se guardan en el navegador, sin servidor ni cuenta).
+- Maltas y fermentables, lúpulos y levadura, con un catálogo inicial de valores típicos editables.
+- Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
+- **Escalado** a otro tamaño de lote y/o a otra eficiencia.
+- Comparación contra los rangos de los **110 estilos de la guía BJCP 2021**.
+
+Pendiente (siguientes etapas): perfiles de agua y sales, costeo.
+
+## Cómo usarla en tu computadora
+
+Necesitas [Node.js](https://nodejs.org) 20 o más reciente.
+
+```bash
+npm install
+npm run dev      # abre http://localhost:5173
+npm test         # corre las pruebas de los cálculos
+npm run build    # genera la versión publicable en dist/
+```
+
+## Publicarla en internet (GitHub Pages)
+
+El repositorio trae un flujo que publica la app cada vez que algo entra a `main`.
+Solo hay que activarlo una vez: en GitHub, **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+## Fórmulas y supuestos
+
+Todas las unidades son métricas (L, kg, g, °C).
+
+| Cálculo | Fórmula | Supuestos |
+|---|---|---|
+| OG | Σ(kg × PPG × 8.3454 × eficiencia) / L | La eficiencia solo se aplica a granos y adjuntos macerados; extractos y azúcares aportan el 100 %. El volumen es el que entra al fermentador. |
+| FG | 1 + (OG − 1) × (1 − atenuación) | Atenuación aparente de la ficha de la levadura. |
+| ABV | (OG − FG) × 131.25 | Fórmula estándar; pierde precisión arriba de ~8 %. |
+| IBU | Tinseth | Densidad de hervor = promedio entre pre-hervor y OG. Pellet +10 % de utilización. Dry hop = 0. Whirlpool se calcula con sus minutos como si fuera hervor (sobreestima). |
+| SRM | Morey: 1.4922 × MCU^0.6859 | EBC = SRM × 1.97. |
+| Levadura | tasa × mL × °Plato | Tasa automática: ale 0.75 (1.0 si OG > 1.060), lager 1.5 (2.0 si OG > 1.060) millones/mL/°P. Seca: 15 mil millones de células por gramo (supuesto editable). Líquida: 100 mil millones por sobre, ajustar viabilidad (~0.7 % menos por día desde su fabricación). |
+| Escalado | cantidades × (lote nuevo / lote original) | Si cambia la eficiencia, los granos se multiplican por (eficiencia original / nueva). Supone la misma utilización de lúpulo. |
+
+Los rangos BJCP 2021 vienen de [beerjson/bjcp-json](https://github.com/beerjson/bjcp-json). Los estilos de especialidad (categorías 28 a 34) no tienen rangos fijos.
+
+## Estructura
+
+```
+src/lib/calc.ts       motor de cálculos (funciones puras, con pruebas en calc.test.ts)
+src/lib/scale.ts      escalado de recetas
+src/lib/styles.ts     estilos BJCP y comparación de rangos
+src/data/             estilos BJCP 2021 y catálogo de ingredientes
+src/components/       interfaz (React)
+```
