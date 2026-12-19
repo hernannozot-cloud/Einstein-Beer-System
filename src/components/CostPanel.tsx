@@ -1,0 +1,194 @@
+import { useEffect, useState } from 'react';
+import type { Recipe } from '../lib/types';
+import {
+  computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney,
+  type CostCategory, type CostLine, type PackageOption, type PriceBook, type RecipeCostInputs,
+} from '../lib/cost';
+import { CURRENCIES, loadPriceBook, SALTS, savePriceBook } from '../lib/priceBook';
+import { NumField } from './NumField';
+
+interface Props {
+  recipe: Recipe;
+  onChange: (c: RecipeCostInputs) => void;
+}
+
+const CATEGORY_LABEL: Record<CostCategory, string> = {
+  malta: 'Maltas', lupulo: 'Lúpulos', levadura: 'Levadura', sales: 'Sales',
+  servicios: 'Energía, agua y gas', envasado: 'Envasado', otros: 'Otros',
+};
+
+/** Tabla de la lista de precios donde vive el precio de cada categoría de ingrediente. */
+const PRICE_TABLE: Partial<Record<CostCategory, keyof PriceBook>> = {
+  malta: 'fermentablesPerKg', lupulo: 'hopsPerKg', levadura: 'yeastPerPack', sales: 'saltsPerKg',
+};
+
+export function CostPanel({ recipe: r, onChange }: Props) {
+  const [prices, setPrices] = useState<PriceBook>(loadPriceBook);
+  useEffect(() => savePriceBook(prices), [prices]);
+
+  const inputs = costInputsOf(r);
+  const set = (patch: Partial<RecipeCostInputs>) => onChange({ ...inputs, ...patch });
+  const c = computeCost(r, inputs, prices);
+  const money = (v: number) => formatMoney(v, prices.currency);
+
+  /** Guarda el precio con la misma llave que ya existe (sin importar mayúsculas) o con el nombre tal cual. */
+  const setIngredientPrice = (table: keyof PriceBook, name: string, value: number) =>
+    setPrices((p) => {
+      const current = p[table] as Record<string, number>;
+      const key = Object.keys(current).find((k) => k.trim().toLowerCase() === name.trim().toLowerCase()) ?? name.trim();
+      return { ...p, [table]: { ...current, [key]: value } };
+    });
+
+  const pkg = c.package;
+  const setPkg = (patch: Partial<PackageOption>) =>
+    setPrices((p) => ({ ...p, packages: p.packages.map((x) => (x.id === inputs.packageId ? { ...x, ...patch } : x)) }));
+
+  const ingredientLines = c.lines.filter((l) => PRICE_TABLE[l.category]);
+  const priceInput = (l: CostLine) => {
+    const table = PRICE_TABLE[l.category]!;
+    return (
+      <NumField value={l.unitPrice} placeholder="sin precio" onChange={(v) => setIngredientPrice(table, l.name, v)} />
+    );
+  };
+
+  return (
+    <section className="card">
+      <h2>Costeo del lote <small>{money(c.total)}</small></h2>
+
+      <div className="metrics">
+        <div className="metric">
+          <div className="metric-label">Total del lote</div>
+          <div className="metric-value">{money(c.total)}</div>
+          <div className="metric-range">{r.batchSizeL} L al fermentador</div>
+        </div>
+        <div className="metric">
+          <div className="metric-label">Por litro envasado</div>
+          <div className="metric-value">{money(c.perLiter)}</div>
+          <div className="metric-range">{c.packagedL.toFixed(1)} L envasados</div>
+        </div>
+        <div className="metric">
+          <div className="metric-label">Por {pkg ? pkg.name : 'envase'}</div>
+          <div className="metric-value">{c.units ? money(c.perUnit) : '—'}</div>
+          <div className="metric-range">{c.units} envases llenos</div>
+        </div>
+        {(['malta', 'lupulo'] as CostCategory[]).map((k) => (
+          <div className="metric" key={k}>
+            <div className="metric-label">{CATEGORY_LABEL[k]}</div>
+            <div className="metric-value">{money(c.byCategory[k])}</div>
+            <div className="metric-range">{c.total ? ((c.byCategory[k] / c.total) * 100).toFixed(0) : 0} % del total</div>
+          </div>
+        ))}
+      </div>
+
+      <h3>Ingredientes</h3>
+      <table>
+        <thead><tr><th>Ingrediente</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th><th /></tr></thead>
+        <tbody>
+          {ingredientLines.map((l) => (
+            <tr key={l.category + l.name}>
+              <td>{l.name}{l.missingPrice && <span className="warn-text"> · sin precio</span>}</td>
+              <td className="num">{l.amount.toLocaleString('es-MX', { maximumFractionDigits: 3 })} {l.unit}</td>
+              <td>{priceInput(l)} <small>/ {l.priceUnit}</small></td>
+              <td className="num">{money(l.cost)}</td>
+              <td>
+                {l.category === 'sales' && (
+                  <button className="icon" aria-label="Quitar"
+                    onClick={() => set({ salts: inputs.salts.filter((s) => s.name.trim().toLowerCase() !== l.name.trim().toLowerCase()) })}>×</button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {r.yeast.form === 'dry' && (
+        <p className="hint">Levadura seca: se cuentan sobres enteros de {DRY_YEAST_PACK_G} g.</p>
+      )}
+
+      <h3>Sales para el agua</h3>
+      <table>
+        <tbody>
+          {inputs.salts.map((s, i) => (
+            <tr key={i}>
+              <td>{s.name}</td>
+              <td><NumField value={s.amountG} onChange={(v) => set({ salts: inputs.salts.map((x, j) => (j === i ? { ...x, amountG: v } : x)) })} /> g</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <select value="" onChange={(e) => e.target.value && set({ salts: [...inputs.salts, { name: e.target.value, amountG: 1 }] })}>
+        <option value="">+ Agregar sal…</option>
+        {SALTS.map((s) => <option key={s} value={s}>{s}</option>)}
+      </select>
+      <p className="hint">Por ahora los gramos de sales se cargan a mano. Cuando esté el módulo de agua, se tomarán de ahí.</p>
+
+      <h3>Energía, agua y gas</h3>
+      <div className="grid">
+        <label>Electricidad usada (kWh)<NumField value={inputs.electricityKwh} onChange={(v) => set({ electricityKwh: v })} /></label>
+        <label>Precio por kWh<NumField value={prices.electricityPerKwh} onChange={(v) => setPrices({ ...prices, electricityPerKwh: v })} /></label>
+        <label>Agua usada (L)<NumField value={inputs.waterL} onChange={(v) => set({ waterL: v })} /></label>
+        <label>Precio por m³ de agua<NumField value={prices.waterPerM3} onChange={(v) => setPrices({ ...prices, waterPerM3: v })} /></label>
+        <label>Gas usado (kg)<NumField value={inputs.gasKg} onChange={(v) => set({ gasKg: v })} /></label>
+        <label>Precio por kg de gas<NumField value={prices.gasPerKg} onChange={(v) => setPrices({ ...prices, gasPerKg: v })} /></label>
+      </div>
+      <p className="hint">Agua: incluye macerado, lavado, enfriado y limpieza si quieres el costo real.</p>
+
+      <h3>Envasado</h3>
+      <div className="grid">
+        <label>Envase
+          <select value={inputs.packageId} onChange={(e) => set({ packageId: e.target.value })}>
+            {prices.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label>Pérdidas al envasar (%)<NumField value={inputs.packagingLossPct} onChange={(v) => set({ packagingLossPct: v })} /></label>
+        {pkg && <>
+          <label>Volumen (mL)<NumField value={pkg.volumeMl} onChange={(v) => setPkg({ volumeMl: v })} /></label>
+          <label>Precio del envase<NumField value={pkg.containerPrice} onChange={(v) => setPkg({ containerPrice: v })} /></label>
+          <label>Precio de tapa<NumField value={pkg.closurePrice} onChange={(v) => setPkg({ closurePrice: v })} /></label>
+          <label>Precio de etiqueta<NumField value={pkg.labelPrice} onChange={(v) => setPkg({ labelPrice: v })} /></label>
+        </>}
+      </div>
+
+      <h3>Otros gastos del lote</h3>
+      <table>
+        <tbody>
+          {inputs.extras.map((e, i) => (
+            <tr key={i}>
+              <td><input value={e.name} placeholder="Ej.: CO₂, clarificante" onChange={(ev) => set({ extras: inputs.extras.map((x, j) => (j === i ? { ...x, name: ev.target.value } : x)) })} /></td>
+              <td><NumField value={e.cost} onChange={(v) => set({ extras: inputs.extras.map((x, j) => (j === i ? { ...x, cost: v } : x)) })} /></td>
+              <td><button className="icon" aria-label="Quitar" onClick={() => set({ extras: inputs.extras.filter((_, j) => j !== i) })}>×</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button onClick={() => set({ extras: [...inputs.extras, { name: '', cost: 0 }] })}>+ Agregar gasto</button>
+
+      <h3>Desglose</h3>
+      <table>
+        <tbody>
+          {(Object.keys(CATEGORY_LABEL) as CostCategory[]).map((k) => (
+            <tr key={k}>
+              <td>{CATEGORY_LABEL[k]}</td>
+              <td className="num">{money(c.byCategory[k])}</td>
+              <td className="num">{c.total ? ((c.byCategory[k] / c.total) * 100).toFixed(1) : '0'} %</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="grid">
+        <label>Moneda
+          <select value={prices.currency} onChange={(e) => setPrices({ ...prices, currency: e.target.value })}>
+            {CURRENCIES.map((cur) => <option key={cur} value={cur}>{cur}</option>)}
+          </select>
+        </label>
+      </div>
+      {c.missingPrices.length > 0 && (
+        <p className="warn-text">Sin precio (cuentan como 0): {c.missingPrices.join(', ')}.</p>
+      )}
+      <p className="hint">
+        Los precios se guardan en este navegador y valen para todas tus recetas. Los que vienen cargados son
+        ejemplos aproximados, no cotizaciones: cámbialos por los de tu proveedor. Cambiar la moneda no convierte los montos.
+      </p>
+    </section>
+  );
+}
