@@ -134,6 +134,8 @@ export interface Recipe {
   updatedAt: string;
   /** Datos de costeo del lote (energía, envase, sales, otros). Opcional: recetas viejas no lo tienen. */
   cost?: RecipeCostInputs;
+  /** Receta de ejemplo sin tocar: no se sube a la nube si la cuenta ya tiene recetas. */
+  sample?: boolean;
 }
 
 export type WaterSourceType = 'municipal' | 'rain' | 'spring' | 'well';

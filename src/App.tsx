@@ -7,6 +7,8 @@ import { RecipeEditor } from './components/RecipeEditor';
 import { WaterProfilesPage } from './components/WaterProfilesPage';
 import { MaltsPage } from './components/MaltsPage';
 import { HopsPage } from './components/HopsPage';
+import { CloudPanel } from './components/CloudPanel';
+import { onRemoteData, startCloud } from './lib/cloud';
 
 export default function App() {
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
@@ -23,13 +25,27 @@ export default function App() {
   useEffect(() => saveMalts(malts), [malts]);
   useEffect(() => saveHops(hops), [hops]);
 
+  // Sincronización: cuando llegan datos de otra computadora se vuelven a leer y se redibujan
+  // las pantallas que leen directo del navegador (precios, perfiles de agua).
+  const [dataVersion, setDataVersion] = useState(0);
+  useEffect(() => {
+    startCloud();
+    return onRemoteData(() => {
+      const stored = loadRecipes();
+      setRecipes(stored.length ? stored : [sampleRecipe()]);
+      setMalts(loadMalts());
+      setHops(loadHops());
+      setDataVersion((v) => v + 1);
+    });
+  }, []);
+
   const selected = recipes.find((r) => r.id === selectedId) ?? recipes[0];
 
   const update = (r: Recipe) =>
-    setRecipes((list) => list.map((x) => (x.id === r.id ? { ...r, updatedAt: new Date().toISOString() } : x)));
+    setRecipes((list) => list.map((x) => (x.id === r.id ? { ...r, sample: undefined, updatedAt: new Date().toISOString() } : x)));
 
   const add = (r: Recipe) => {
-    setRecipes((list) => [...list, r]);
+    setRecipes((list) => [...list, { ...r, sample: undefined }]);
     setSelectedId(r.id);
     setView('recipes');
   };
@@ -73,9 +89,9 @@ export default function App() {
             </li>
           ))}
         </ul>
-        <p className="hint">Las recetas se guardan en este navegador.</p>
+        <CloudPanel />
       </aside>
-      <main>
+      <main key={dataVersion}>
         {view === 'water' && <WaterProfilesPage />}
         {view === 'malts' && <MaltsPage malts={malts} onChange={setMalts} />}
         {view === 'hops' && <HopsPage hops={hops} onChange={setHops} />}
