@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { computeCost, costInputsOf, DEFAULT_COST_INPUTS, findPrice, formatMoney, type PriceBook, type RecipeCostInputs } from './cost';
+import { computeCost, costInputsOf, waterSaltUses, DEFAULT_COST_INPUTS, findPrice, formatMoney, type PriceBook, type RecipeCostInputs } from './cost';
 import { defaultPriceBook } from './priceBook';
 import { scaleRecipe } from './scale';
 import type { Recipe } from './types';
+import { defaultWater, NO_SALTS } from './water';
 
 const prices = (): PriceBook => ({
   currency: 'MXN',
@@ -59,6 +60,26 @@ describe('costeo de ingredientes', () => {
   });
   it('sales por kg', () => {
     expect(run(recipe({ salts: [{ name: 'Yeso', amountG: 5 }] })).byCategory.sales).toBeCloseTo(1, 6);
+  });
+  it('las sales de "Agua y sales" entran solas al costeo, con su precio', () => {
+    const r = recipe();
+    r.water = { ...defaultWater(), salts: { ...NO_SALTS, gypsum: 10, cacl2: 4 } };
+    const p = { ...prices(), saltsPerKg: { 'Yeso (sulfato de calcio)': 100, 'Cloruro de calcio': 250 } };
+    const c = computeCost(r, costInputsOf(r), p);
+    expect(c.byCategory.sales).toBeCloseTo(10 / 1000 * 100 + 4 / 1000 * 250, 6);
+    expect(c.lines.filter((l) => l.category === 'sales').map((l) => l.name)).toEqual(['Yeso (sulfato de calcio)', 'Cloruro de calcio']);
+  });
+  it('sales manuales con el mismo nombre que las del agua se suman en una línea', () => {
+    const r = recipe({ salts: [{ name: 'Yeso (sulfato de calcio)', amountG: 2 }] });
+    r.water = { ...defaultWater(), salts: { ...NO_SALTS, gypsum: 3 } };
+    const lines = run(r).lines.filter((l) => l.category === 'sales');
+    expect(lines).toHaveLength(1);
+    expect(lines[0].amount).toBe(5);
+  });
+  it('sales de agua en 0 no aparecen', () => {
+    const r = recipe();
+    r.water = defaultWater();
+    expect(waterSaltUses(r)).toEqual([]);
   });
   it('marca los ingredientes sin precio y los cuenta como 0', () => {
     const r = recipe();

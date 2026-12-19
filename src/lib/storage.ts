@@ -1,6 +1,7 @@
 // Guarda las recetas en el navegador (localStorage). No necesita servidor ni cuenta.
-import type { Recipe } from './types';
+import type { Recipe, WaterProfile } from './types';
 import { newId } from './id';
+import { defaultWater } from './water';
 
 const KEY = 'ebs.recipes.v1';
 
@@ -40,11 +41,31 @@ export function sampleRecipe(): Recipe {
       name: 'SafAle US-05', kind: 'ale', form: 'dry', attenuation: 78, amount: 11.5,
       cellsPerUnitBillion: 15, viability: 100,
     },
+    water: {
+      ...defaultWater(),
+      target: { name: 'Clara y amarga (Pale Ale / IPA)', ca: 110, mg: 18, na: 16, cl: 50, so4: 275, hco3: 0 },
+    },
     notes: '',
     updatedAt: new Date().toISOString(),
   };
 }
 
 export function blankRecipe(): Recipe {
-  return { ...sampleRecipe(), name: 'Nueva receta', fermentables: [], hops: [], notes: '' };
+  return { ...sampleRecipe(), name: 'Nueva receta', fermentables: [], hops: [], water: defaultWater(), notes: '' };
+}
+
+// Perfiles de agua propios del usuario (por ejemplo, el análisis de su agua de la llave).
+const WATER_KEY = 'ebs.waterProfiles.v1';
+
+export function loadWaterProfiles(): WaterProfile[] {
+  try {
+    const raw = localStorage.getItem(WATER_KEY);
+    return raw ? (JSON.parse(raw) as WaterProfile[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveWaterProfiles(profiles: WaterProfile[]): void {
+  localStorage.setItem(WATER_KEY, JSON.stringify(profiles));
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Recipe } from '../lib/types';
 import {
-  computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney,
+  computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
   type CostCategory, type CostLine, type PackageOption, type PriceBook, type RecipeCostInputs,
 } from '../lib/cost';
 import { CURRENCIES, loadPriceBook, SALTS, savePriceBook } from '../lib/priceBook';
@@ -27,6 +27,7 @@ export function CostPanel({ recipe: r, onChange }: Props) {
   useEffect(() => savePriceBook(prices), [prices]);
 
   const inputs = costInputsOf(r);
+  const waterNames = new Set(Object.values(WATER_SALT_PRICE_NAMES).map((n) => n.toLowerCase()));
   const set = (patch: Partial<RecipeCostInputs>) => onChange({ ...inputs, ...patch });
   const c = computeCost(r, inputs, prices);
   const money = (v: number) => formatMoney(v, prices.currency);
@@ -91,7 +92,7 @@ export function CostPanel({ recipe: r, onChange }: Props) {
               <td>{priceInput(l)} <small>/ {l.priceUnit}</small></td>
               <td className="num">{money(l.cost)}</td>
               <td>
-                {l.category === 'sales' && (
+                {l.category === 'sales' && inputs.salts.some((s) => s.name.trim().toLowerCase() === l.name.trim().toLowerCase()) && (
                   <button className="icon" aria-label="Quitar"
                     onClick={() => set({ salts: inputs.salts.filter((s) => s.name.trim().toLowerCase() !== l.name.trim().toLowerCase()) })}>×</button>
                 )}
@@ -105,21 +106,28 @@ export function CostPanel({ recipe: r, onChange }: Props) {
       )}
 
       <h3>Sales para el agua</h3>
+      {waterSaltUses(r).length > 0 ? (
+        <p className="hint">
+          De "Agua y sales": {waterSaltUses(r).map((s) => `${s.name} ${s.amountG.toFixed(2)} g`).join(' · ')}.
+          Se cuentan solas; para cambiarlas, edítalas en esa sección.
+        </p>
+      ) : (
+        <p className="hint">Las sales que calcules en "Agua y sales" se suman aquí solas.</p>
+      )}
       <table>
         <tbody>
           {inputs.salts.map((s, i) => (
             <tr key={i}>
-              <td>{s.name}</td>
+              <td>{s.name}{waterNames.has(s.name.trim().toLowerCase()) && <span className="warn-text"> · también está en Agua y sales: se suma</span>}</td>
               <td><NumField value={s.amountG} onChange={(v) => set({ salts: inputs.salts.map((x, j) => (j === i ? { ...x, amountG: v } : x)) })} /> g</td>
             </tr>
           ))}
         </tbody>
       </table>
       <select value="" onChange={(e) => e.target.value && set({ salts: [...inputs.salts, { name: e.target.value, amountG: 1 }] })}>
-        <option value="">+ Agregar sal…</option>
-        {SALTS.map((s) => <option key={s} value={s}>{s}</option>)}
+        <option value="">+ Agregar otra sal a mano…</option>
+        {SALTS.filter((s) => !waterNames.has(s.toLowerCase())).map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
-      <p className="hint">Por ahora los gramos de sales se cargan a mano. Cuando esté el módulo de agua, se tomarán de ahí.</p>
 
       <h3>Energía, agua y gas</h3>
       <div className="grid">

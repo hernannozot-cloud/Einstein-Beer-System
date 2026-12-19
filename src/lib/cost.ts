@@ -1,6 +1,24 @@
 // Costeo de un lote. Funciones puras: reciben la receta, los datos de costeo de esa receta
 // y la lista de precios, y devuelven el desglose. La interfaz solo muestra el resultado.
-import type { Recipe } from './types';
+import type { Recipe, SaltAdditions } from './types';
+
+/** Nombre en la lista de precios de cada sal que calcula el módulo de agua. */
+export const WATER_SALT_PRICE_NAMES: Record<keyof SaltAdditions, string> = {
+  gypsum: 'Yeso (sulfato de calcio)',
+  cacl2: 'Cloruro de calcio',
+  epsom: 'Sal de Epsom (sulfato de magnesio)',
+  nacl: 'Sal de mesa (cloruro de sodio)',
+  bakingSoda: 'Bicarbonato de sodio',
+};
+
+/** Sales que salen de la sección "Agua y sales" de la receta (gramos totales del lote). */
+export function waterSaltUses(r: Recipe): SaltUse[] {
+  const salts = r.water?.salts;
+  if (!salts) return [];
+  return (Object.keys(WATER_SALT_PRICE_NAMES) as (keyof SaltAdditions)[])
+    .filter((k) => salts[k] > 0)
+    .map((k) => ({ name: WATER_SALT_PRICE_NAMES[k], amountG: salts[k] }));
+}
 
 /** Envase (botella, lata, barril). Precios por unidad. */
 export interface PackageOption {
@@ -46,7 +64,7 @@ export interface RecipeCostInputs {
   /** Pérdidas entre fermentador y envase (trub, levadura, purgas), en %. */
   packagingLossPct: number;
   packageId: string;
-  /** Sales cargadas a mano hasta que el módulo de agua las calcule. */
+  /** Sales extra cargadas a mano. Las de "Agua y sales" se suman solas (ver waterSaltUses). */
   salts: SaltUse[];
   /** Otros gastos del lote: clarificantes, CO₂, sanitizante… */
   extras: ExtraCost[];
@@ -145,7 +163,8 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
     priced('levadura', r.yeast.name, packs, packs === 1 ? 'sobre' : 'sobres',
       findPrice(prices.yeastPerPack, r.yeast.name), 'sobre', packs);
   }
-  for (const s of groupByName(inputs.salts, (s) => s.name, (s) => s.amountG)) {
+  // Las sales de "Agua y sales" entran solas; las manuales se suman (si repiten nombre, se acumulan).
+  for (const s of groupByName([...waterSaltUses(r), ...inputs.salts], (s) => s.name, (s) => s.amountG)) {
     priced('sales', s.name, s.amount, 'g', findPrice(prices.saltsPerKg, s.name), 'kg', s.amount / 1000);
   }
 

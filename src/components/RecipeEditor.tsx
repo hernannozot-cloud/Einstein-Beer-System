@@ -7,6 +7,7 @@ import { newId } from '../lib/id';
 import { FERMENTABLES, HOPS, YEASTS } from '../data/ingredients';
 import { NumField } from './NumField';
 import { StylePanel } from './StylePanel';
+import { WaterPanel } from './WaterPanel';
 import { CostPanel } from './CostPanel';
 
 interface Props {
@@ -178,6 +179,8 @@ export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props)
           {pitchOk ? '.' : ': sube la cantidad o haz un starter.'}
         </p>
       </section>
+
+      <WaterPanel recipe={r} onChange={(w) => set('water', w)} />
 
       <section className="card">
         <h2>Escalar receta</h2>
