@@ -87,3 +87,4 @@ label.full { margin-top: 12px; }
 .malt-checks p { margin: 6px 0 0; }
 td.warn-cell .numfield { border-color: var(--warn); color: var(--warn); }
 .malt-table td.aroma { white-space: normal; min-width: 160px; font-size: 13px; color: var(--muted); }
+.malt-table { display: block; overflow-x: auto; }
