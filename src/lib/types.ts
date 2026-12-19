@@ -48,10 +48,41 @@ export interface Malt {
 }
 
 export type HopUse = 'boil' | 'whirlpool' | 'dryhop';
-export type HopForm = 'pellet' | 'leaf';
+/**
+ * Presentación del lúpulo. 'pellet' = pellet T90 (se conserva el nombre por las recetas ya guardadas).
+ * Cryo = polvo de lupulina concentrado (Cryo Hops, LupuLN2, Lupomax).
+ */
+export type HopForm = 'pellet' | 'pellet45' | 'cryo' | 'leaf' | 'co2extract' | 'oil' | 'other';
+
+export type HopPurpose = 'bittering' | 'aroma' | 'dual';
+
+/** Variedad de lúpulo del catálogo del usuario. */
+export interface HopVariety {
+  id: string;
+  name: string;
+  /** País de origen. */
+  origin: string;
+  purpose: HopPurpose;
+  /** Rango típico de alfa ácidos de la variedad, en %. */
+  alphaMin: number;
+  alphaMax: number;
+  /** % de alfa ácidos del lote que tienes (viene en el empaque). 0 = usar el promedio del rango. */
+  alphaLot: number;
+  /** Presentación en que lo compras normalmente. */
+  form: HopForm;
+  /** Descriptores de aroma. */
+  aroma: string;
+  /** Precio por kg en tu moneda. 0 = sin precio. */
+  pricePerKg: number;
+  /** Gramos en bodega. 0 = no llevas inventario. */
+  stockG: number;
+  notes: string;
+}
 
 export interface Hop {
   id: string;
+  /** Variedad del catálogo de la que se copió (opcional). */
+  hopId?: string;
   name: string;
   /** Cantidad en gramos. */
   amountG: number;

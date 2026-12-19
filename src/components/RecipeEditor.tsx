@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { Fermentable, FermentableType, Hop, HopForm, HopUse, Malt, Recipe, Yeast } from '../lib/types';
+import type { Fermentable, FermentableType, Hop, HopForm, HopUse, HopVariety, Malt, Recipe, Yeast } from '../lib/types';
 import { computeRecipe, hopIbu, srmToHex } from '../lib/calc';
 import { BJCP_STYLES, findStyle } from '../lib/styles';
 import { scaleRecipe } from '../lib/scale';
-import { newId } from '../lib/id';
-import { HOPS, YEASTS } from '../data/ingredients';
+import { YEASTS } from '../data/ingredients';
+import { alphaOutOfRange, checkHops, findHop, HOP_FORM_LABELS, hopToRecipe } from '../lib/hops';
 import { MaltPicker } from './MaltPicker';
 import { checkMalts, findMalt, MIN_DIASTATIC_LINTNER, maltToFermentable } from '../lib/malts';
 import { NumField } from './NumField';
@@ -15,6 +15,8 @@ interface Props {
   recipe: Recipe;
   /** Catálogo de maltas del usuario (sección Maltas). */
   malts: Malt[];
+  /** Catálogo de lúpulos del usuario (sección Lúpulos). */
+  hopCatalog: HopVariety[];
   onChange: (r: Recipe) => void;
   onCreate: (r: Recipe) => void;
   onDelete: () => void;
@@ -25,7 +27,7 @@ const FERM_TYPES: Record<FermentableType, string> = {
 };
 const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool', dryhop: 'Dry hop' };
 
-export function RecipeEditor({ recipe: r, malts, onChange, onCreate, onDelete }: Props) {
+export function RecipeEditor({ recipe: r, malts, hopCatalog, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
   const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => onChange({ ...r, [k]: v });
@@ -41,10 +43,11 @@ export function RecipeEditor({ recipe: r, malts, onChange, onCreate, onDelete }:
     if (m) set('fermentables', [...r.fermentables, maltToFermentable(m, 1)]);
   };
   const maltCheck = checkMalts(r.fermentables, malts);
-  const addHop = (name: string) => {
-    const t = HOPS.find((h) => h.name === name);
-    if (t) set('hops', [...r.hops, { ...t, id: newId(), amountG: 20, timeMin: 60, use: 'boil', form: 'pellet' }]);
+  const addHop = (id: string) => {
+    const v = hopCatalog.find((x) => x.id === id);
+    if (v) set('hops', [...r.hops, hopToRecipe(v)]);
   };
+  const hopCheck = checkHops(r.hops, hopCatalog);
   const pickYeast = (name: string) => {
     const t = YEASTS.find((y) => y.name === name);
     if (t) setYeast({ ...t, amount: t.form === 'dry' ? 11.5 : 1 });
@@ -115,13 +118,16 @@ export function RecipeEditor({ recipe: r, malts, onChange, onCreate, onDelete }:
       <section className="card">
         <h2>Lúpulos <small>{stats.ibu.toFixed(1)} IBU</small></h2>
         <table>
-          <thead><tr><th>Nombre</th><th>g</th><th>% AA</th><th>Uso</th><th>min</th><th>Forma</th><th>IBU</th><th /></tr></thead>
+          <thead><tr><th>Nombre</th><th>g</th><th>% alfa del lote</th><th>Uso</th><th>min</th><th>Presentación</th><th>IBU</th><th /></tr></thead>
           <tbody>
             {r.hops.map((h) => (
               <tr key={h.id}>
                 <td><input value={h.name} onChange={(e) => setHop(h.id, { name: e.target.value })} /></td>
                 <td><NumField value={h.amountG} onChange={(v) => setHop(h.id, { amountG: v })} /></td>
-                <td><NumField value={h.alphaAcid} onChange={(v) => setHop(h.id, { alphaAcid: v })} /></td>
+                <td className={alphaOutOfRange(h, findHop(h, hopCatalog)) ? 'warn-cell' : ''}
+                  title={(() => { const v = findHop(h, hopCatalog); return v?.alphaMax ? `Rango típico de ${v.name}: ${v.alphaMin}–${v.alphaMax} %` : undefined; })()}>
+                  <NumField value={h.alphaAcid} onChange={(v) => setHop(h.id, { alphaAcid: v })} />
+                </td>
                 <td>
                   <select value={h.use} onChange={(e) => setHop(h.id, { use: e.target.value as HopUse })}>
                     {Object.entries(HOP_USES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -130,8 +136,7 @@ export function RecipeEditor({ recipe: r, malts, onChange, onCreate, onDelete }:
                 <td>{h.use === 'dryhop' ? '—' : <NumField value={h.timeMin} onChange={(v) => setHop(h.id, { timeMin: v })} />}</td>
                 <td>
                   <select value={h.form} onChange={(e) => setHop(h.id, { form: e.target.value as HopForm })}>
-                    <option value="pellet">Pellet</option>
-                    <option value="leaf">Flor</option>
+                    {Object.entries(HOP_FORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </td>
                 <td className="num">{hopIbu(h, stats.boilSg, r.batchSizeL).toFixed(1)}</td>
@@ -140,11 +145,37 @@ export function RecipeEditor({ recipe: r, malts, onChange, onCreate, onDelete }:
             ))}
           </tbody>
         </table>
-        <select value="" onChange={(e) => addHop(e.target.value)}>
-          <option value="">+ Agregar lúpulo…</option>
-          {HOPS.map((h) => <option key={h.name} value={h.name}>{h.name} ({h.alphaAcid} % AA)</option>)}
+        <select value="" onChange={(e) => e.target.value && addHop(e.target.value)}>
+          <option value="">+ Agregar lúpulo del catálogo…</option>
+          {[...hopCatalog].sort((a, b) => a.name.localeCompare(b.name)).map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name} · {v.alphaLot ? `lote ${v.alphaLot} %` : `${v.alphaMin}–${v.alphaMax} %`} alfa
+            </option>
+          ))}
         </select>
-        <p className="hint">Whirlpool se calcula con Tinseth usando sus minutos, como si fuera hervor: tiende a sobreestimar.</p>
+        <div className="malt-checks">
+          {hopCheck.outOfRange.map((o) => (
+            <p key={o.name + o.alpha} className="warn-text">
+              {o.name} con {o.alpha} % de alfa está fuera de su rango típico ({o.min}–{o.max} %). Revisa el empaque.
+            </p>
+          ))}
+          {hopCheck.shortStock.map((s) => (
+            <p key={s.name} className="warn-text">
+              Te faltan {Math.ceil(s.needG - s.haveG)} g de {s.name} (necesitas {Math.round(s.needG)}, tienes {Math.round(s.haveG)}).
+            </p>
+          ))}
+          {hopCheck.cost > 0 && (
+            <p className="hint">
+              Costo de lúpulos según tu catálogo: ${hopCheck.cost.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {hopCheck.unpriced.length > 0 && ` (sin precio: ${hopCheck.unpriced.join(', ')})`}.
+            </p>
+          )}
+        </div>
+        <p className="hint">
+          IBU por Tinseth con el % de alfa de cada adición. Utilización respecto a la flor: pellet T90, T45, Cryo y
+          extracto CO2 ×1.10; aceite/extracto de aroma no amarga. Whirlpool se calcula con sus minutos como si fuera
+          hervor: tiende a sobreestimar.
+        </p>
       </section>
 
       <section className="card">
