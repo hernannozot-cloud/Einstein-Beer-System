@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { Recipe } from '../lib/types';
+import { useEffect, useMemo, useState } from 'react';
+import type { HopVariety, Malt, Recipe } from '../lib/types';
 import {
   computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
   type CostCategory, type CostLine, type PackageOption, type PriceBook, type RecipeCostInputs,
@@ -10,6 +10,27 @@ import { NumField } from './NumField';
 interface Props {
   recipe: Recipe;
   onChange: (c: RecipeCostInputs) => void;
+  /** Catálogos de Maltas y Lúpulos: su precio por kg manda sobre la lista de precios. */
+  malts: Malt[];
+  hopCatalog: HopVariety[];
+  onMaltsChange: (m: Malt[]) => void;
+  onHopsChange: (h: HopVariety[]) => void;
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Lista de precios con los precios de los catálogos encima (los que tienen precio > 0). */
+function withCatalogPrices(p: PriceBook, malts: Malt[], hops: HopVariety[]): PriceBook {
+  const over = (table: Record<string, number>, items: { name: string; pricePerKg: number }[]) => {
+    const out = { ...table };
+    for (const it of items) {
+      if (it.pricePerKg <= 0) continue;
+      const key = Object.keys(out).find((k) => sameName(k, it.name)) ?? it.name;
+      out[key] = it.pricePerKg;
+    }
+    return out;
+  };
+  return { ...p, fermentablesPerKg: over(p.fermentablesPerKg, malts), hopsPerKg: over(p.hopsPerKg, hops) };
 }
 
 const CATEGORY_LABEL: Record<CostCategory, string> = {
@@ -22,9 +43,10 @@ const PRICE_TABLE: Partial<Record<CostCategory, keyof PriceBook>> = {
   malta: 'fermentablesPerKg', lupulo: 'hopsPerKg', levadura: 'yeastPerPack', sales: 'saltsPerKg',
 };
 
-export function CostPanel({ recipe: r, onChange }: Props) {
-  const [prices, setPrices] = useState<PriceBook>(loadPriceBook);
-  useEffect(() => savePriceBook(prices), [prices]);
+export function CostPanel({ recipe: r, onChange, malts, hopCatalog, onMaltsChange, onHopsChange }: Props) {
+  const [storedPrices, setPrices] = useState<PriceBook>(loadPriceBook);
+  useEffect(() => savePriceBook(storedPrices), [storedPrices]);
+  const prices = useMemo(() => withCatalogPrices(storedPrices, malts, hopCatalog), [storedPrices, malts, hopCatalog]);
 
   const inputs = costInputsOf(r);
   const waterNames = new Set(Object.values(WATER_SALT_PRICE_NAMES).map((n) => n.toLowerCase()));
@@ -33,12 +55,20 @@ export function CostPanel({ recipe: r, onChange }: Props) {
   const money = (v: number) => formatMoney(v, prices.currency);
 
   /** Guarda el precio con la misma llave que ya existe (sin importar mayúsculas) o con el nombre tal cual. */
-  const setIngredientPrice = (table: keyof PriceBook, name: string, value: number) =>
+  const setIngredientPrice = (table: keyof PriceBook, name: string, value: number) => {
+    // Si la malta o el lúpulo está en su catálogo, el precio se guarda también ahí.
+    if (table === 'fermentablesPerKg' && malts.some((m) => sameName(m.name, name))) {
+      onMaltsChange(malts.map((m) => (sameName(m.name, name) ? { ...m, pricePerKg: value } : m)));
+    }
+    if (table === 'hopsPerKg' && hopCatalog.some((h) => sameName(h.name, name))) {
+      onHopsChange(hopCatalog.map((h) => (sameName(h.name, name) ? { ...h, pricePerKg: value } : h)));
+    }
     setPrices((p) => {
       const current = p[table] as Record<string, number>;
       const key = Object.keys(current).find((k) => k.trim().toLowerCase() === name.trim().toLowerCase()) ?? name.trim();
       return { ...p, [table]: { ...current, [key]: value } };
     });
+  };
 
   const pkg = c.package;
   const setPkg = (patch: Partial<PackageOption>) =>

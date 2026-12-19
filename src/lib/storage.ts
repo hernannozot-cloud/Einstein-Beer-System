@@ -1,7 +1,9 @@
 // Guarda las recetas en el navegador (localStorage). No necesita servidor ni cuenta.
-import type { Recipe, WaterProfile } from './types';
+import type { HopVariety, Malt, Recipe, WaterProfile } from './types';
 import { newId } from './id';
 import { defaultWater } from './water';
+import { defaultMalts } from '../data/malts';
+import { defaultHops } from '../data/hops';
 
 const KEY = 'ebs.recipes.v1';
 
@@ -68,4 +70,49 @@ export function loadWaterProfiles(): WaterProfile[] {
 
 export function saveWaterProfiles(profiles: WaterProfile[]): void {
   localStorage.setItem(WATER_KEY, JSON.stringify(profiles));
+}
+
+// Catálogo de maltas del usuario. La primera vez se llena con el catálogo base.
+const MALTS_KEY = 'ebs.malts.v1';
+
+export function loadMalts(): Malt[] {
+  try {
+    const raw = localStorage.getItem(MALTS_KEY);
+    if (raw) return JSON.parse(raw) as Malt[];
+  } catch {
+    // Dato corrupto: se vuelve al catálogo base.
+  }
+  return defaultMalts();
+}
+
+/** Maltas del catálogo base que el usuario todavía no tiene (por id). */
+export function missingBaseMalts(current: Malt[]): Malt[] {
+  const have = new Set(current.map((m) => m.id));
+  return defaultMalts().filter((m) => !have.has(m.id));
+}
+
+export function saveMalts(malts: Malt[]): void {
+  localStorage.setItem(MALTS_KEY, JSON.stringify(malts));
+}
+
+// Catálogo de lúpulos del usuario. La primera vez se llena con el catálogo base.
+const HOPS_KEY = 'ebs.hops.v1';
+
+export function loadHops(): HopVariety[] {
+  try {
+    const raw = localStorage.getItem(HOPS_KEY);
+    if (raw) return JSON.parse(raw) as HopVariety[];
+  } catch {
+    // Dato corrupto: se vuelve al catálogo base.
+  }
+  return defaultHops();
+}
+
+export function missingBaseHops(current: HopVariety[]): HopVariety[] {
+  const have = new Set(current.map((v) => v.id));
+  return defaultHops().filter((v) => !have.has(v.id));
+}
+
+export function saveHops(hops: HopVariety[]): void {
+  localStorage.setItem(HOPS_KEY, JSON.stringify(hops));
 }

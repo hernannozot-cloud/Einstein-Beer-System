@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { Recipe } from './lib/types';
-import { blankRecipe, loadRecipes, sampleRecipe, saveRecipes } from './lib/storage';
+import type { HopVariety, Malt, Recipe } from './lib/types';
+import {
+  blankRecipe, loadHops, loadMalts, loadRecipes, sampleRecipe, saveHops, saveMalts, saveRecipes,
+} from './lib/storage';
 import { RecipeEditor } from './components/RecipeEditor';
 import { WaterProfilesPage } from './components/WaterProfilesPage';
+import { MaltsPage } from './components/MaltsPage';
+import { HopsPage } from './components/HopsPage';
 
 export default function App() {
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
@@ -10,9 +14,14 @@ export default function App() {
     return stored.length ? stored : [sampleRecipe()];
   });
   const [selectedId, setSelectedId] = useState<string>(() => recipes[0]?.id ?? '');
-  const [view, setView] = useState<'recipes' | 'water'>('recipes');
+  const [view, setView] = useState<'recipes' | 'water' | 'malts' | 'hops'>('recipes');
+  const [malts, setMalts] = useState<Malt[]>(loadMalts);
+  const [hops, setHops] = useState<HopVariety[]>(loadHops);
 
   useEffect(() => saveRecipes(recipes), [recipes]);
+  // Se guarda también la primera vez, para que las recetas encuentren las maltas del catálogo base por id.
+  useEffect(() => saveMalts(malts), [malts]);
+  useEffect(() => saveHops(hops), [hops]);
 
   const selected = recipes.find((r) => r.id === selectedId) ?? recipes[0];
 
@@ -43,6 +52,12 @@ export default function App() {
           <button className={view === 'water' ? 'active' : ''} onClick={() => setView('water')}>
             <span className="menu-icon" aria-hidden="true">💧</span> PERFIL DE AGUA
           </button>
+          <button className={view === 'malts' ? 'active' : ''} onClick={() => setView('malts')}>
+            <span className="menu-icon" aria-hidden="true">🌾</span> MALTAS
+          </button>
+          <button className={view === 'hops' ? 'active' : ''} onClick={() => setView('hops')}>
+            <span className="menu-icon" aria-hidden="true">🌿</span> LÚPULOS
+          </button>
         </nav>
         <button className="primary" onClick={() => add(blankRecipe())}>+ Nueva receta</button>
         <ul className="recipe-list">
@@ -62,10 +77,16 @@ export default function App() {
       </aside>
       <main>
         {view === 'water' && <WaterProfilesPage />}
+        {view === 'malts' && <MaltsPage malts={malts} onChange={setMalts} />}
+        {view === 'hops' && <HopsPage hops={hops} onChange={setHops} />}
         {view === 'recipes' && selected && (
           <RecipeEditor
             key={selected.id}
             recipe={selected}
+            malts={malts}
+            hopCatalog={hops}
+            onMaltsChange={setMalts}
+            onHopsChange={setHops}
             onChange={update}
             onCreate={add}
             onDelete={() => remove(selected.id)}

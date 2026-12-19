@@ -78,3 +78,13 @@ fieldset.ions legend small { color: var(--muted); font-weight: normal; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
   table { display: block; overflow-x: auto; }
 }
+.swatch.big { width: 28px; height: 28px; border-radius: 6px; }
+.color-preview { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding-bottom: 6px; }
+label.full { margin-top: 12px; }
+.filters { margin-bottom: 12px; }
+.malt-table td:first-child { width: auto; }
+.malt-table td, .malt-table th { white-space: nowrap; }
+.malt-checks p { margin: 6px 0 0; }
+td.warn-cell .numfield { border-color: var(--warn); color: var(--warn); }
+.malt-table td.aroma { white-space: normal; min-width: 160px; font-size: 13px; color: var(--muted); }
+.malt-table { display: block; overflow-x: auto; }

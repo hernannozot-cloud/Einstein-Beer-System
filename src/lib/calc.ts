@@ -1,6 +1,6 @@
 // Motor de cálculos cerveceros. Funciones puras, sin dependencias de la interfaz,
 // para que se puedan probar y reutilizar (por ejemplo en el módulo de costeo).
-import type { Fermentable, Hop, Recipe, Yeast } from './types';
+import type { Fermentable, Hop, HopForm, Recipe, Yeast } from './types';
 
 const LB_PER_KG = 2.20462;
 const GAL_PER_L = 0.264172;
@@ -50,11 +50,20 @@ export function tinsethUtilization(boilSg: number, minutes: number): number {
   return bigness * timeFactor;
 }
 
-/** IBU que aporta una adición de lúpulo (Tinseth). Dry hop = 0. Pellet +10 % de utilización. */
+/**
+ * Factor de utilización por presentación, relativo a la flor (Tinseth se midió con flor).
+ * Pellets T90/T45 y Cryo: +10 % (el % de alfa del empaque ya refleja que Cryo está concentrado).
+ * Extracto CO2: +10 %, supuesto (se disuelve bien en el hervor). Aceites/extractos de aroma: sin amargor.
+ */
+export const HOP_FORM_UTILIZATION: Record<HopForm, number> = {
+  pellet: 1.1, pellet45: 1.1, cryo: 1.1, leaf: 1, co2extract: 1.1, oil: 0, other: 1,
+};
+
+/** IBU que aporta una adición de lúpulo (Tinseth), con el % de alfa del lote. Dry hop = 0. */
 export function hopIbu(hop: Hop, boilSg: number, batchSizeL: number): number {
   if (hop.use === 'dryhop' || batchSizeL <= 0) return 0;
   const mgPerL = ((hop.alphaAcid / 100) * hop.amountG * 1000) / batchSizeL;
-  const formFactor = hop.form === 'pellet' ? 1.1 : 1;
+  const formFactor = HOP_FORM_UTILIZATION[hop.form] ?? 1;
   return tinsethUtilization(boilSg, hop.timeMin) * mgPerL * formFactor;
 }
 
