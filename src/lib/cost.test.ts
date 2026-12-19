@@ -11,6 +11,7 @@ const prices = (): PriceBook => ({
   hopsPerKg: { Cascade: 1500 },
   yeastPerPack: { 'US-05': 100 },
   saltsPerKg: { Yeso: 200 },
+  lacticAcidPerL: 1000,
   electricityPerKwh: 3,
   waterPerM3: 40,
   gasPerKg: 20,
@@ -75,6 +76,20 @@ describe('costeo de ingredientes', () => {
     const lines = run(r).lines.filter((l) => l.category === 'sales');
     expect(lines).toHaveLength(1);
     expect(lines[0].amount).toBe(5);
+  });
+  it('el ácido láctico del agua se cobra por litro', () => {
+    const r = recipe();
+    r.water = { ...defaultWater(), lacticMl: 3, lacticPct: 80 };
+    const line = run(r).lines.find((l) => l.name.startsWith('Ácido láctico'))!;
+    expect(line.name).toBe('Ácido láctico 80 %');
+    expect(line.cost).toBeCloseTo(3, 6);
+    expect(line.priceField).toBe('lacticAcidPerL');
+    expect(line.missingPrice).toBe(false);
+  });
+  it('sin ácido láctico no hay línea', () => {
+    const r = recipe();
+    r.water = defaultWater();
+    expect(run(r).lines.some((l) => l.name.startsWith('Ácido láctico'))).toBe(false);
   });
   it('sales de agua en 0 no aparecen', () => {
     const r = recipe();

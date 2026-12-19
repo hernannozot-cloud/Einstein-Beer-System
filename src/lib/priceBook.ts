@@ -70,6 +70,8 @@ export function defaultPriceBook(): PriceBook {
       'Bicarbonato de sodio': 60,
       'Carbonato de calcio': 120,
     },
+    // Ejemplo: ~120 mL de láctico al 88 % para cerveza rondan $150 MXN.
+    lacticAcidPerL: 1200,
     electricityPerKwh: 3,
     waterPerM3: 30,
     gasPerKg: 20,
