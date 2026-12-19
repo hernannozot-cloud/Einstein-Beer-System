@@ -11,8 +11,9 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
 - Comparación contra los rangos de los **110 estilos de la guía BJCP 2021**.
+- **Agua y sales**: agua de partida y objetivo (Ca, Mg, Na, Cl, SO₄, HCO₃) con perfiles predefinidos editables y perfiles propios guardados; gramos de yeso, cloruro de calcio, Epsom, sal y bicarbonato repartidos entre macerado y lavado; ratio sulfato/cloruro; **pH de macerado estimado** y ácido láctico sugerido.
 
-Pendiente (siguientes etapas): perfiles de agua y sales, costeo.
+Pendiente (siguiente etapa): costeo.
 
 ## Cómo usarla en tu computadora
 
@@ -42,6 +43,10 @@ Todas las unidades son métricas (L, kg, g, °C).
 | IBU | Tinseth | Densidad de hervor = promedio entre pre-hervor y OG. Pellet +10 % de utilización. Dry hop = 0. Whirlpool se calcula con sus minutos como si fuera hervor (sobreestima). |
 | SRM | Morey: 1.4922 × MCU^0.6859 | EBC = SRM × 1.97. |
 | Levadura | tasa × mL × °Plato | Tasa automática: ale 0.75 (1.0 si OG > 1.060), lager 1.5 (2.0 si OG > 1.060) millones/mL/°P. Seca: 15 mil millones de células por gramo (supuesto editable). Líquida: 100 mil millones por sobre, ajustar viabilidad (~0.7 % menos por día desde su fabricación). |
+| Sales | ppm = g / L × aporte de cada sal | Formas hidratadas: CaSO₄·2H₂O, CaCl₂·2H₂O, MgSO₄·7H₂O. Las sales se calculan para el agua total y se reparten por volumen, así macerado y lavado quedan con el mismo perfil. Sugerencia secuencial: Epsom → Mg, bicarbonato → HCO₃, NaCl → Na, yeso → SO₄, CaCl₂ → Cl; el Ca queda como resultado. Las sales no bajan iones (para eso, diluir). |
+| Volúmenes de agua | automáticos si se dejan en 0 | Macerado 3 L/kg de grano. Lavado = pre-hervor + 1 L/kg absorbido por el grano − macerado. |
+| pH de macerado | pH_DI + (alcalinidad residual mEq − ácido mEq) / buffer | pH en agua destilada por tipo de malta (aprox. mediciones de Kai Troester): base 5.72 − 0.023 × °L, caramelo 5.22 − 0.00504 × °L, tostada 4.71; buffer 40–45 mEq/kg·pH. Tipo de malta deducido del nombre. Alcalinidad residual de Kolbach. Error esperado ±0.1–0.2. |
+| Ácido láctico | mEq/mL según concentración | 88 % ≈ 11.5 mEq/mL a pH 5.4 (pKa 3.86). Solo al macerado. |
 | Escalado | cantidades × (lote nuevo / lote original) | Si cambia la eficiencia, los granos se multiplican por (eficiencia original / nueva). Supone la misma utilización de lúpulo. |
 
 Los rangos BJCP 2021 vienen de [beerjson/bjcp-json](https://github.com/beerjson/bjcp-json). Los estilos de especialidad (categorías 28 a 34) no tienen rangos fijos.
@@ -52,6 +57,7 @@ Los rangos BJCP 2021 vienen de [beerjson/bjcp-json](https://github.com/beerjson/
 src/lib/calc.ts       motor de cálculos (funciones puras, con pruebas en calc.test.ts)
 src/lib/scale.ts      escalado de recetas
 src/lib/styles.ts     estilos BJCP y comparación de rangos
-src/data/             estilos BJCP 2021 y catálogo de ingredientes
+src/lib/water.ts      agua, sales y pH de macerado (pruebas en water.test.ts)
+src/data/             estilos BJCP 2021, catálogo de ingredientes y perfiles de agua
 src/components/       interfaz (React)
 ```
