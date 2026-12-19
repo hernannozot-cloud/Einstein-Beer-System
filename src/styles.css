@@ -1,13 +1,14 @@
 :root {
   --bg: #f6f3ee; --card: #fff; --text: #2b2620; --muted: #7a7064; --line: #e4ddd2;
-  --accent: #c27a12; --ok: #2e7d32; --warn: #c62828; --low: #1565c0;
+  --accent: #cc7a2c; --ok: #2e7d32; --warn: #c62828; --low: #1565c0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text); background: var(--bg);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .sidebar { background: #2b2620; color: #f3ede4; padding: 16px; }
-.sidebar h1 { font-size: 18px; margin: 0 0 16px; }
+.sidebar h1 { font-size: 13px; font-weight: 500; margin: 0 0 16px; color: #b8ab9a; letter-spacing: .04em; text-transform: uppercase; }
+.brand img { display: block; width: 100%; height: auto; margin-bottom: 6px; }
 .recipe-list { list-style: none; padding: 0; margin: 16px 0; }
 .recipe-list button { width: 100%; text-align: left; background: transparent; color: inherit; border: 0; padding: 8px; border-radius: 6px; cursor: pointer; }
 .recipe-list button.active, .recipe-list button:hover { background: #4a4036; }

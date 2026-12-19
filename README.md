@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="Einstein &amp; Nozot" width="480"></p>
+
 # Einstein Beer System
 
 Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.1: base del sistema y calculadora de recetas.

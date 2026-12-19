@@ -32,7 +32,10 @@ export default function App() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <h1>Einstein Beer System</h1>
+        <h1 className="brand">
+          <img src="logo-light.png" alt="Einstein & Nozot · ¡Haz cerveza, carajo!" />
+          <span>Einstein Beer System</span>
+        </h1>
         <button className="primary" onClick={() => add(blankRecipe())}>+ Nueva receta</button>
         <ul className="recipe-list">
           {recipes.map((r) => (
