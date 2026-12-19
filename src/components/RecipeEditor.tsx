@@ -18,6 +18,8 @@ interface Props {
   malts: Malt[];
   /** Catálogo de lúpulos del usuario (sección Lúpulos). */
   hopCatalog: HopVariety[];
+  onMaltsChange: (m: Malt[]) => void;
+  onHopsChange: (h: HopVariety[]) => void;
   onChange: (r: Recipe) => void;
   onCreate: (r: Recipe) => void;
   onDelete: () => void;
@@ -28,7 +30,7 @@ const FERM_TYPES: Record<FermentableType, string> = {
 };
 const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool', dryhop: 'Dry hop' };
 
-export function RecipeEditor({ recipe: r, malts, hopCatalog, onChange, onCreate, onDelete }: Props) {
+export function RecipeEditor({ recipe: r, malts, hopCatalog, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
   const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => onChange({ ...r, [k]: v });
@@ -165,12 +167,6 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onChange, onCreate,
               Te faltan {Math.ceil(s.needG - s.haveG)} g de {s.name} (necesitas {Math.round(s.needG)}, tienes {Math.round(s.haveG)}).
             </p>
           ))}
-          {hopCheck.cost > 0 && (
-            <p className="hint">
-              Costo de lúpulos según tu catálogo: ${hopCheck.cost.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              {hopCheck.unpriced.length > 0 && ` (sin precio: ${hopCheck.unpriced.join(', ')})`}.
-            </p>
-          )}
         </div>
         <p className="hint">
           IBU por Tinseth con el % de alfa de cada adición. Utilización respecto a la flor: pellet T90, T45, Cryo y
@@ -231,7 +227,8 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onChange, onCreate,
         <p className="hint">Multiplica todas las cantidades por el cambio de volumen y corrige los granos si cambia la eficiencia. La receta original no se modifica.</p>
       </section>
 
-      <CostPanel recipe={r} onChange={(c) => set('cost', c)} />
+      <CostPanel recipe={r} onChange={(c) => set('cost', c)}
+        malts={malts} hopCatalog={hopCatalog} onMaltsChange={onMaltsChange} onHopsChange={onHopsChange} />
 
       <section className="card">
         <h2>Notas</h2>
@@ -242,7 +239,6 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onChange, onCreate,
 }
 
 function MaltWarnings({ check: c }: { check: ReturnType<typeof checkMalts> }) {
-  const money = (n: number) => n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     <div className="malt-checks">
       {c.diastaticLintner !== null && (
@@ -264,12 +260,6 @@ function MaltWarnings({ check: c }: { check: ReturnType<typeof checkMalts> }) {
           Te faltan {(s.needKg - s.haveKg).toFixed(2)} kg de {s.name} (necesitas {s.needKg.toFixed(2)}, tienes {s.haveKg.toFixed(2)}).
         </p>
       ))}
-      {c.cost > 0 && (
-        <p className="hint">
-          Costo de maltas según tu catálogo: ${money(c.cost)}
-          {c.unpriced.length > 0 && ` (sin precio: ${c.unpriced.join(', ')})`}.
-        </p>
-      )}
     </div>
   );
 }

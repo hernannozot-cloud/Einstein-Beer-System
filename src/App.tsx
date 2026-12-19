@@ -85,6 +85,8 @@ export default function App() {
             recipe={selected}
             malts={malts}
             hopCatalog={hops}
+            onMaltsChange={setMalts}
+            onHopsChange={setHops}
             onChange={update}
             onCreate={add}
             onDelete={() => remove(selected.id)}
