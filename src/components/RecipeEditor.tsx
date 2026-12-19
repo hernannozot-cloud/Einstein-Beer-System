@@ -10,6 +10,7 @@ import { checkMalts, findMalt, MIN_DIASTATIC_LINTNER, maltToFermentable } from '
 import { NumField } from './NumField';
 import { StylePanel } from './StylePanel';
 import { WaterPanel } from './WaterPanel';
+import { CostPanel } from './CostPanel';
 
 interface Props {
   recipe: Recipe;
@@ -229,6 +230,8 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onChange, onCreate,
         </div>
         <p className="hint">Multiplica todas las cantidades por el cambio de volumen y corrige los granos si cambia la eficiencia. La receta original no se modifica.</p>
       </section>
+
+      <CostPanel recipe={r} onChange={(c) => set('cost', c)} />
 
       <section className="card">
         <h2>Notas</h2>

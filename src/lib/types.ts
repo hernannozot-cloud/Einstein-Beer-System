@@ -1,5 +1,6 @@
 // Modelo de datos de una receta. Todas las unidades son métricas:
 // volúmenes en litros, maltas en kg, lúpulos en gramos, tiempos en minutos.
+import type { RecipeCostInputs } from './cost';
 
 /** grain = se macera (le afecta la eficiencia); extract/sugar = aportan el 100 %. */
 export type FermentableType = 'grain' | 'extract' | 'sugar' | 'adjunct';
@@ -131,6 +132,8 @@ export interface Recipe {
   water?: WaterSettings;
   notes: string;
   updatedAt: string;
+  /** Datos de costeo del lote (energía, envase, sales, otros). Opcional: recetas viejas no lo tienen. */
+  cost?: RecipeCostInputs;
 }
 
 export type WaterSourceType = 'municipal' | 'rain' | 'spring' | 'well';
