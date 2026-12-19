@@ -40,6 +40,8 @@ export interface PriceBook {
   /** Precio por sobre/paquete. */
   yeastPerPack: Record<string, number>;
   saltsPerKg: Record<string, number>;
+  /** Precio por litro del ácido láctico (de la concentración que uses). */
+  lacticAcidPerL: number;
   electricityPerKwh: number;
   waterPerM3: number;
   gasPerKg: number;
@@ -111,6 +113,8 @@ export interface CostLine {
   cost: number;
   /** true si el ingrediente no tiene precio en la lista (cuenta como 0). */
   missingPrice: boolean;
+  /** Campo de la lista de precios con un solo valor (ej. ácido láctico), si el precio no vive en una tabla por nombre. */
+  priceField?: 'lacticAcidPerL';
 }
 
 export interface CostBreakdown {
@@ -166,6 +170,12 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
   // Las sales de "Agua y sales" entran solas; las manuales se suman (si repiten nombre, se acumulan).
   for (const s of groupByName([...waterSaltUses(r), ...inputs.salts], (s) => s.name, (s) => s.amountG)) {
     priced('sales', s.name, s.amount, 'g', findPrice(prices.saltsPerKg, s.name), 'kg', s.amount / 1000);
+  }
+
+  const lacticMl = r.water?.lacticMl ?? 0;
+  if (lacticMl > 0) {
+    priced('sales', `Ácido láctico ${r.water?.lacticPct ?? 88} %`, lacticMl, 'mL', prices.lacticAcidPerL, 'L', lacticMl / 1000);
+    lines[lines.length - 1].priceField = 'lacticAcidPerL';
   }
 
   const utility = (name: string, amount: number, unit: string, price: number, priceUnit: string, qty: number) => {

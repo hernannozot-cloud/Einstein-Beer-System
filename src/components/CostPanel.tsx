@@ -46,6 +46,10 @@ export function CostPanel({ recipe: r, onChange }: Props) {
 
   const ingredientLines = c.lines.filter((l) => PRICE_TABLE[l.category]);
   const priceInput = (l: CostLine) => {
+    if (l.priceField) {
+      const field = l.priceField;
+      return <NumField value={prices[field]} placeholder="sin precio" onChange={(v) => setPrices((p) => ({ ...p, [field]: v }))} />;
+    }
     const table = PRICE_TABLE[l.category]!;
     return (
       <NumField value={l.unitPrice} placeholder="sin precio" onChange={(v) => setIngredientPrice(table, l.name, v)} />
