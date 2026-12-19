@@ -14,7 +14,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - **Perfil de agua** (menú): alta de tus análisis de agua con nombre, fuente (red municipal, lluvia, manantial, pozo), pH, cationes y aniones en mg/L, con chequeo de balance iónico.
 - **Agua y sales**: agua de partida y objetivo (Ca, Mg, Na, Cl, SO₄, HCO₃) con perfiles predefinidos editables y perfiles propios guardados; gramos de yeso, cloruro de calcio, Epsom, sal y bicarbonato repartidos entre macerado y lavado; ratio sulfato/cloruro; **pH de macerado estimado** y ácido láctico sugerido.
 
-Pendiente (siguiente etapa): costeo.
+El costeo del lote toma solo los gramos de sales calculados en "Agua y sales".
 
 ## Cómo usarla en tu computadora
 
