@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applySalts, computeWater, defaultWater, estimateMashPh, lacticMeqPerMl, lacticNeeded, maltClass, NO_SALTS,
+  applySalts, computeWater, ionBalance, defaultWater, estimateMashPh, lacticMeqPerMl, lacticNeeded, maltClass, NO_SALTS,
   residualAlkalinity, splitSalts, suggestSalts, sulfateChlorideRatio, waterVolumes,
 } from './water';
 import { sampleRecipe } from './storage';
@@ -144,5 +144,18 @@ describe('integración con la receta', () => {
     expect(big.water!.salts.gypsum).toBe(10);
     expect(big.water!.lacticMl).toBe(4);
     expect(computeWater(big).result.so4).toBeCloseTo(computeWater(r).result.so4, 0);
+  });
+});
+
+describe('balance iónico', () => {
+  it('un agua de solo yeso está balanceada', () => {
+    const w = applySalts(RO, { ...NO_SALTS, gypsum: 1 }, 10);
+    const b = ionBalance(w);
+    expect(b.cations).toBeCloseTo(b.anions, 2);
+    expect(b.errorPct).toBeLessThan(0.5);
+  });
+  it('detecta un análisis incompleto', () => {
+    expect(ionBalance({ ...RO, ca: 80 }).errorPct).toBe(100);
+    expect(ionBalance(RO).errorPct).toBe(0);
   });
 });

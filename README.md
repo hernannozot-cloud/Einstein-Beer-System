@@ -11,6 +11,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
 - Comparación contra los rangos de los **110 estilos de la guía BJCP 2021**.
+- **Perfil de agua** (menú): alta de tus análisis de agua con nombre, fuente (red municipal, lluvia, manantial, pozo), pH, cationes y aniones en mg/L, con chequeo de balance iónico.
 - **Agua y sales**: agua de partida y objetivo (Ca, Mg, Na, Cl, SO₄, HCO₃) con perfiles predefinidos editables y perfiles propios guardados; gramos de yeso, cloruro de calcio, Epsom, sal y bicarbonato repartidos entre macerado y lavado; ratio sulfato/cloruro; **pH de macerado estimado** y ácido láctico sugerido.
 
 Pendiente (siguiente etapa): costeo.

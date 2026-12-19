@@ -71,9 +71,17 @@ export interface Recipe {
   updatedAt: string;
 }
 
+export type WaterSourceType = 'municipal' | 'rain' | 'spring' | 'well';
+
 /** Iones en ppm (mg/L). */
 export interface WaterProfile {
+  /** Solo en los perfiles guardados por el usuario. */
+  id?: string;
   name: string;
+  /** Fuente del agua (solo informativo). */
+  sourceType?: WaterSourceType;
+  /** pH del agua según el análisis (solo informativo; el pH de macerado depende de la alcalinidad). */
+  ph?: number;
   ca: number;
   mg: number;
   na: number;
@@ -82,7 +90,7 @@ export interface WaterProfile {
   hco3: number;
 }
 
-export type Ion = Exclude<keyof WaterProfile, 'name'>;
+export type Ion = 'ca' | 'mg' | 'na' | 'cl' | 'so4' | 'hco3';
 
 /** Gramos de cada sal para TODA el agua del lote (macerado + lavado). */
 export interface SaltAdditions {

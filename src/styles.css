@@ -62,6 +62,16 @@ td.ok-text, td.warn-text { margin: 0; }
 .water-table td:first-child { width: 60px; }
 .water-table td .numfield { width: 100%; }
 .water-metrics { grid-template-columns: repeat(3, 1fr); margin: 16px 0; }
+.menu { margin: 0 0 16px; }
+.menu button { width: 100%; text-align: left; background: transparent; color: inherit; border: 1px solid #4a4036; padding: 8px; border-radius: 6px; font-weight: 600; letter-spacing: .03em; }
+.menu button.active, .menu button:hover { background: #4a4036; }
+.menu-icon { margin-right: 4px; }
+.page-title { font-size: 20px; margin: 0; flex: 1; }
+fieldset.ions { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0 0; padding: 8px 12px 12px; }
+fieldset.ions legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+fieldset.ions legend small { color: var(--muted); font-weight: normal; }
+.actions { margin-top: 12px; }
+.row-actions { white-space: nowrap; display: flex; gap: 4px; }
 @media (max-width: 800px) {
   .layout { grid-template-columns: 1fr; }
   .metrics { grid-template-columns: repeat(2, 1fr); }

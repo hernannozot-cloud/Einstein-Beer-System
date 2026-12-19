@@ -6,6 +6,7 @@ import {
 import { SOURCE_PROFILES, TARGET_PROFILES } from '../data/waterProfiles';
 import { loadWaterProfiles, saveWaterProfiles } from '../lib/storage';
 import { NumField } from './NumField';
+import { newId } from '../lib/id';
 
 interface Props {
   recipe: Recipe;
@@ -23,28 +24,36 @@ export function WaterPanel({ recipe, onChange }: Props) {
   const setIon = (which: 'source' | 'target', ion: Ion, v: number) => set({ [which]: { ...w[which], [ion]: v } });
   const setSalt = (salt: Salt, g: number) => set({ salts: { ...w.salts, [salt]: g } });
 
-  const pick = (which: 'source' | 'target', name: string) => {
-    const p = [...custom, ...SOURCE_PROFILES, ...TARGET_PROFILES].find((x) => x.name === name);
+  // Valor de cada opción: "grupo:índice", para que nombres repetidos no se confundan.
+  const lists: Record<string, WaterProfile[]> = { c: custom, s: SOURCE_PROFILES, t: TARGET_PROFILES };
+  const pick = (which: 'source' | 'target', key: string) => {
+    const [g, i] = key.split(':');
+    const p = lists[g]?.[Number(i)];
     if (p) set({ [which]: { ...p } });
   };
 
-  const saveProfile = (p: WaterProfile) => {
-    const name = p.name.trim() || 'Mi perfil';
-    const next = [...custom.filter((x) => x.name !== name), { ...p, name }];
+  /** Guarda (o actualiza, si ya vino de "Mis perfiles") el perfil en la sección Perfil de agua. */
+  const saveProfile = (which: 'source' | 'target') => {
+    const p = w[which];
+    const fresh = loadWaterProfiles();
+    const existing = p.id && fresh.some((x) => x.id === p.id);
+    const saved: WaterProfile = { ...p, id: existing ? p.id : newId(), name: p.name.trim() || 'Mi perfil' };
+    const next = existing ? fresh.map((x) => (x.id === saved.id ? saved : x)) : [...fresh, saved];
     setCustom(next);
     saveWaterProfiles(next);
+    set({ [which]: saved });
   };
 
   const profileSelect = (which: 'source' | 'target') => {
     const groups = which === 'source'
-      ? [['Mis perfiles', custom], ['Agua de partida', SOURCE_PROFILES], ['Objetivos', TARGET_PROFILES]] as const
-      : [['Mis perfiles', custom], ['Objetivos', TARGET_PROFILES], ['Agua de partida', SOURCE_PROFILES]] as const;
+      ? [['c', 'Mis perfiles de agua'], ['s', 'Agua de partida (ejemplos)'], ['t', 'Objetivos']]
+      : [['c', 'Mis perfiles de agua'], ['t', 'Objetivos'], ['s', 'Agua de partida (ejemplos)']];
     return (
       <select value="" onChange={(e) => pick(which, e.target.value)}>
         <option value="">Cargar perfil…</option>
-        {groups.filter(([, list]) => list.length).map(([label, list]) => (
-          <optgroup key={label} label={label}>
-            {list.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+        {groups.filter(([g]) => lists[g].length).map(([g, label]) => (
+          <optgroup key={g} label={label}>
+            {lists[g].map((p, i) => <option key={`${g}:${i}`} value={`${g}:${i}`}>{p.name}</option>)}
           </optgroup>
         ))}
       </select>
@@ -69,6 +78,7 @@ export function WaterPanel({ recipe, onChange }: Props) {
         </label>
       </div>
       <p className="hint">
+        Tu agua de partida la das de alta en <strong>Perfil de agua</strong> (menú de la izquierda) y la cargas aquí.
         Automático: macerado a 3 L/kg de grano; lavado = pre-hervor + 1 L/kg que retiene el grano − macerado.
       </p>
 
@@ -104,8 +114,8 @@ export function WaterPanel({ recipe, onChange }: Props) {
           })}
           <tr>
             <td />
-            <td><button onClick={() => saveProfile(w.source)}>Guardar en mis perfiles</button></td>
-            <td><button onClick={() => saveProfile(w.target)}>Guardar en mis perfiles</button></td>
+            <td><button onClick={() => saveProfile('source')}>Guardar en mis perfiles</button></td>
+            <td><button onClick={() => saveProfile('target')}>Guardar en mis perfiles</button></td>
             <td /><td />
           </tr>
         </tbody>

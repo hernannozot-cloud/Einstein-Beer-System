@@ -1,6 +1,6 @@
 // Química del agua: aporte de sales, sales sugeridas para un perfil objetivo,
 // ratio sulfato/cloruro y estimación del pH de macerado. Funciones puras.
-import type { Fermentable, Ion, Recipe, SaltAdditions, WaterProfile, WaterSettings } from './types';
+import type { Fermentable, Ion, Recipe, SaltAdditions, WaterProfile, WaterSettings, WaterSourceType } from './types';
 
 export type Salt = keyof SaltAdditions;
 
@@ -28,6 +28,25 @@ export const IONS: Ion[] = ['ca', 'mg', 'na', 'cl', 'so4', 'hco3'];
 export const ION_LABELS: Record<Ion, string> = {
   ca: 'Ca', mg: 'Mg', na: 'Na', cl: 'Cl', so4: 'SO₄', hco3: 'HCO₃',
 };
+
+export const SOURCE_TYPE_LABELS: Record<WaterSourceType, string> = {
+  municipal: 'Red municipal', rain: 'Agua de lluvia', spring: 'Manantial', well: 'Pozo',
+};
+
+/** Peso equivalente (mg por mEq) de cada ion. */
+const EQ_WEIGHT: Record<Ion, number> = { ca: 20.04, mg: 12.15, na: 22.99, cl: 35.45, so4: 48.03, hco3: 61.02 };
+
+/**
+ * Balance iónico: cationes y aniones en mEq/L. Un análisis completo y correcto
+ * suele tener menos de ~10 % de diferencia; mucho más indica un dato mal cargado o faltante.
+ */
+export function ionBalance(w: WaterProfile) {
+  const meq = (ion: Ion) => (w[ion] || 0) / EQ_WEIGHT[ion];
+  const cations = meq('ca') + meq('mg') + meq('na');
+  const anions = meq('cl') + meq('so4') + meq('hco3');
+  const total = cations + anions;
+  return { cations, anions, errorPct: total > 0 ? (Math.abs(cations - anions) / total) * 100 : 0 };
+}
 
 export const NO_SALTS: SaltAdditions = { gypsum: 0, cacl2: 0, epsom: 0, nacl: 0, bakingSoda: 0 };
 
