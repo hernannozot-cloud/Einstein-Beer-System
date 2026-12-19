@@ -7,6 +7,7 @@ import { newId } from '../lib/id';
 import { FERMENTABLES, HOPS, YEASTS } from '../data/ingredients';
 import { NumField } from './NumField';
 import { StylePanel } from './StylePanel';
+import { CostPanel } from './CostPanel';
 
 interface Props {
   recipe: Recipe;
@@ -189,6 +190,8 @@ export function RecipeEditor({ recipe: r, onChange, onCreate, onDelete }: Props)
         </div>
         <p className="hint">Multiplica todas las cantidades por el cambio de volumen y corrige los granos si cambia la eficiencia. La receta original no se modifica.</p>
       </section>
+
+      <CostPanel recipe={r} onChange={(c) => set('cost', c)} />
 
       <section className="card">
         <h2>Notas</h2>
