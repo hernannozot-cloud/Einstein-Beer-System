@@ -7,9 +7,11 @@ import type { Hop, Recipe } from './types';
  * los valores por defecto son solo un punto de partida.
  */
 export interface EquipmentProfile {
-  /** Solo en los equipos guardados por el usuario. */
+  /** Solo en los equipos guardados por el usuario (menú Brewhouse). */
   id?: string;
   name: string;
+  /** Perfil que usan las recetas nuevas. */
+  isDefault?: boolean;
   /** Litros que se evaporan por hora de hervor. Depende de la potencia, la forma de la olla y si va tapada. */
   evaporationLh: number;
   /** Litros que quedan en la olla / whirlpool: trub, fondo muerto, lo que no se alcanza a sacar. */
@@ -160,4 +162,44 @@ export function applyVolumes(r: Recipe): Recipe {
   if (r.volumes?.mode !== 'calc') return r;
   const boilSizeL = r1(computeVolumes(r, r.volumes).preBoilHotL);
   return boilSizeL === r.boilSizeL ? r : { ...r, boilSizeL };
+}
+
+/** Id fijo del brewhouse inicial, para que no se duplique al sincronizar entre computadoras. */
+export const BASE_BREWHOUSE_ID = 'base-brewhouse';
+
+/** Brewhouse con el que arranca la app si el usuario todavía no tiene ninguno. */
+export function starterBrewhouse(): EquipmentProfile {
+  return { ...defaultEquipment(20), id: BASE_BREWHOUSE_ID, name: 'Mi brewhouse', isDefault: true };
+}
+
+/** El perfil que usan las recetas nuevas: el marcado como predeterminado, o el primero. */
+export function defaultProfile(list: EquipmentProfile[]): EquipmentProfile | undefined {
+  return list.find((p) => p.isDefault) ?? list[0];
+}
+
+/** Copia los datos del equipo sin las marcas de la lista (lo que se guarda dentro de la receta). */
+export function profileForRecipe(p: EquipmentProfile): EquipmentProfile {
+  const copy = { ...p };
+  delete copy.isDefault;
+  return copy;
+}
+
+/**
+ * Si la receta usa un brewhouse guardado y ese perfil cambió, le copia los datos nuevos y recalcula el pre-hervor.
+ * La receta guarda una copia para seguir funcionando si el perfil se borra.
+ */
+export function linkEquipment(r: Recipe, list: EquipmentProfile[]): Recipe {
+  const id = r.volumes?.equipment.id;
+  const p = id ? list.find((x) => x.id === id) : undefined;
+  if (!r.volumes || !p) return r;
+  const fresh = profileForRecipe(p);
+  if (JSON.stringify(fresh) === JSON.stringify(r.volumes.equipment)) return r;
+  return applyVolumes({ ...r, volumes: { ...r.volumes, equipment: fresh } });
+}
+
+/** Receta nueva con el brewhouse predeterminado y el pre-hervor calculado. */
+export function withDefaultBrewhouse(r: Recipe, list: EquipmentProfile[]): Recipe {
+  const p = defaultProfile(list);
+  const equipment = p ? profileForRecipe(p) : defaultEquipment(r.batchSizeL);
+  return applyVolumes({ ...r, volumes: { mode: 'calc', boilMin: 0, equipment } });
 }
