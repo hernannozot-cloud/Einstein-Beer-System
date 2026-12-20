@@ -27,6 +27,10 @@ export interface BrewhouseReport {
   maxBatchByKettleL: number | null;
   /** true si se cargó al menos una capacidad. */
   configured: boolean;
+  /** Agua de macerado + lavado + lo que queda en el fondo del HLT y la tubería: lo que hay que calentar. */
+  waterToHeatL: number;
+  /** Fondo muerto del HLT y tuberías. */
+  hltDeadspaceL: number;
 }
 
 const pos = (n: number | undefined) => (n !== undefined && Number.isFinite(n) && n > 0 ? n : 0);
@@ -60,9 +64,12 @@ export function checkBrewhouse(r: Recipe): BrewhouseReport {
   };
 
   const hlt = pos(e.hltCapacityL);
-  // El HLT se llena dos veces: primero el agua de macerado y después la de lavado.
-  add('HLT · agua de macerado', w.mashL, hlt, hlt, 'primer llenado');
-  add('HLT · agua de lavado (sparge)', w.spargeL, hlt, hlt, 'segundo llenado');
+  const hltDead = pos(e.hltDeadspaceL);
+  // El HLT se llena dos veces: primero el agua de macerado y después la de lavado. En cada llenado
+  // el fondo muerto ocupa lugar; el que quedó del primero se reutiliza en el segundo, así que se calienta una sola vez de más.
+  const deadNote = hltDead > 0 ? ` + ${hltDead.toFixed(0)} L de fondo y tubería` : '';
+  add('HLT · agua de macerado', w.mashL + hltDead, hlt, hlt, `primer llenado: ${w.mashL.toFixed(0)} L al macerador${deadNote}`);
+  add('HLT · agua de lavado (sparge)', w.spargeL + hltDead, hlt, hlt, `segundo llenado: ${w.spargeL.toFixed(0)} L al macerador${deadNote}`);
 
   const mt = pos(e.mashTunCapacityL);
   const displacement = e.grainDisplacementLkg ?? DEFAULT_GRAIN_DISPLACEMENT_L_KG;
@@ -79,5 +86,7 @@ export function checkBrewhouse(r: Recipe): BrewhouseReport {
     checks,
     maxBatchByKettleL: maxBatchByKettle(r, e, v.boilMin),
     configured: hlt > 0 || mt > 0 || kettle > 0,
+    waterToHeatL: w.totalL + hltDead,
+    hltDeadspaceL: hltDead,
   };
 }

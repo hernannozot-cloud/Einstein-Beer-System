@@ -14,6 +14,7 @@ type Field = [NumKey, string, string, number];
 
 const TANKS: Field[] = [
   ['hltCapacityL', 'Capacidad del HLT (L)', 'Tanque de agua caliente. Se llena dos veces: agua de macerado y después agua de lavado. 0 = no se revisa.', 0],
+  ['hltDeadspaceL', 'Fondo muerto del HLT y tuberías (L)', 'Agua que queda en el fondo del HLT y en la tubería al macerador cuando la bomba ya no saca más. Mídelo: llena, vacía con la bomba y mide lo que queda.', 0],
   ['mashTunCapacityL', 'Capacidad del macerador (L)', 'Tiene que entrar el agua de macerado más el volumen del grano. 0 = no se revisa.', 0],
   ['kettleCapacityL', 'Capacidad de la olla de hervor / whirlpool (L)', 'Tiene que entrar el pre-hervor caliente dejando espacio libre. 0 = no se revisa.', 0],
   ['kettleHeadspacePct', 'Espacio libre en la olla (%)', 'Lo que dejas vacío para que no se derrame al romper el hervor. Típico 10 a 20 %.', DEFAULT_KETTLE_HEADSPACE_PCT],

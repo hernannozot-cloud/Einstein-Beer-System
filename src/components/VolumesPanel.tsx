@@ -80,8 +80,9 @@ export function VolumesPanel({ recipe: r, profiles, onChange, onOpenBrewhouse }:
       {calc && (
         <>
           <p className="ok-text">
-            Junta <strong>{L(b.preBoilHotL)} L</strong> en la olla antes de hervir (medido caliente). Agua total
-            aproximada: <strong>{L(b.totalWaterL)} L</strong>.
+            Junta <strong>{L(b.preBoilHotL)} L</strong> en la olla antes de hervir (medido caliente). Agua al macerado
+            y lavado: <strong>{L(b.totalWaterL)} L</strong>
+            {bh.hltDeadspaceL > 0 && <> · agua a calentar en el HLT: <strong>{L(bh.waterToHeatL)} L</strong></>}.
           </p>
           {failing.map((c) => (
             <p key={c.label} className="warn-text">
@@ -110,7 +111,8 @@ export function VolumesPanel({ recipe: r, profiles, onChange, onOpenBrewhouse }:
               </tbody>
             </table>
             <p className="hint">
-              Agua total = pre-hervor en frío {L(b.preBoilColdL)} + grano {L(b.grainAbsorptionL)} + fondo del macerador {L(b.deadspaceL)} L.
+              Agua al macerado y lavado = pre-hervor en frío {L(b.preBoilColdL)} + grano {L(b.grainAbsorptionL)} + fondo del macerador {L(b.deadspaceL)} L.
+              {bh.hltDeadspaceL > 0 && ` Más ${L(bh.hltDeadspaceL)} L que quedan en el fondo del HLT y la tubería: se calientan pero no llegan al macerado (lo que queda del primer llenado se usa en el segundo).`}
             </p>
             {bh.checks.map((c) => (
               <p key={c.label} className={c.ok ? 'ok-text' : 'warn-text'}>

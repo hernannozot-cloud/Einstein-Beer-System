@@ -29,6 +29,11 @@ export interface EquipmentProfile {
   // Brewhouse (opcionales: los equipos guardados antes no los tienen). 0 o vacío = no se revisa.
   /** Capacidad total del tanque de agua caliente (HLT), en L. */
   hltCapacityL?: number;
+  /**
+   * Agua que se queda en el fondo del HLT y en la tubería hasta el macerador, en L.
+   * No llega al macerado, pero hay que calentarla y ocupa lugar en el HLT en cada llenado.
+   */
+  hltDeadspaceL?: number;
   /** Capacidad total del macerador, en L. */
   mashTunCapacityL?: number;
   /** Capacidad total de la olla de hervor / whirlpool, en L. */
@@ -62,6 +67,7 @@ export function defaultEquipment(batchSizeL = 20): EquipmentProfile {
     mashTunDeadspaceL: r1(b * 0.03),
     grainAbsorptionLkg: 1,
     hltCapacityL: 0,
+    hltDeadspaceL: 0,
     mashTunCapacityL: 0,
     kettleCapacityL: 0,
     kettleHeadspacePct: 10,
