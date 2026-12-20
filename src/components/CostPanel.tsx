@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { HopVariety, Malt, Recipe, YeastStrain } from '../lib/types';
 import { DRY_BRICK_G, findYeast } from '../lib/yeasts';
 import {
-  computeCost, costInputsOf, DRY_YEAST_PACK_G, fillsOf, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
+  carbonationCo2Kg, computeCost, costInputsOf, DEFAULT_CARBONATION, DRY_YEAST_PACK_G, fillsOf, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
   type CostCategory, type CostLine, type PackageFill, type PackageOption, type PriceBook, type RecipeCostInputs,
 } from '../lib/cost';
 import { CURRENCIES, loadPriceBook, SALTS, savePriceBook } from '../lib/priceBook';
@@ -39,7 +39,7 @@ function withCatalogPrices(p: PriceBook, malts: Malt[], hops: HopVariety[]): Pri
 
 const CATEGORY_LABEL: Record<CostCategory, string> = {
   malta: 'Maltas', lupulo: 'Lúpulos', levadura: 'Levadura', sales: 'Sales',
-  servicios: 'Energía, agua y gas', envasado: 'Envasado', otros: 'Otros',
+  servicios: 'Energía, agua, gas y CO₂', envasado: 'Envasado', otros: 'Otros',
 };
 
 /** Tabla de la lista de precios donde vive el precio de cada categoría de ingrediente. */
@@ -132,7 +132,7 @@ export function CostPanel({
   const priceInput = (l: CostLine) => {
     if (l.priceField) {
       const field = l.priceField;
-      return <NumField value={prices[field]} placeholder="sin precio" onChange={(v) => setPrices((p) => ({ ...p, [field]: v }))} />;
+      return <NumField value={prices[field] ?? 0} placeholder="sin precio" onChange={(v) => setPrices((p) => ({ ...p, [field]: v }))} />;
     }
     const table = PRICE_TABLE[l.category]!;
     return (
@@ -246,6 +246,33 @@ export function CostPanel({
         <label>Precio por kg de gas<NumField value={prices.gasPerKg} onChange={(v) => setPrices({ ...prices, gasPerKg: v })} /></label>
       </div>
       <p className="hint">Agua: incluye macerado, lavado, enfriado y limpieza si quieres el costo real.</p>
+
+      <h3>Carbonatación en unitanque</h3>
+      <label className="check">
+        <input type="checkbox" checked={!!inputs.carbonation}
+          onChange={(e) => set({ carbonation: e.target.checked ? DEFAULT_CARBONATION : undefined })} />
+        Carbonato con CO₂ en el unitanque
+      </label>
+      {inputs.carbonation && (() => {
+        const carb = inputs.carbonation;
+        const setCarb = (patch: Partial<typeof carb>) => set({ carbonation: { ...carb, ...patch } });
+        const co2 = carbonationCo2Kg(r.batchSizeL, carb);
+        return <>
+          <div className="grid">
+            <label>Volúmenes de CO₂ objetivo<NumField value={carb.targetVolumes} onChange={(v) => setCarb({ targetVolumes: v })} /></label>
+            <label>Temp. más alta tras fermentar (°C)<NumField value={carb.beerTempC} onChange={(v) => setCarb({ beerTempC: v })} /></label>
+            <label>Consumo real (× el teórico)<NumField value={carb.usageFactor} onChange={(v) => setCarb({ usageFactor: v })} /></label>
+            <label>Precio por kg de CO₂<NumField value={prices.co2PerKg ?? 0} onChange={(v) => setPrices({ ...prices, co2PerKg: v })} /></label>
+          </div>
+          <p className="hint">
+            La cerveza ya trae {co2.residual.toFixed(2)} vol. de la fermentación; faltan {co2.volumesToAdd.toFixed(2)} vol.
+            para {r.batchSizeL} L = {co2.theoreticalKg.toFixed(2)} kg disueltos. Con purgas, piedra y contrapresión se
+            gastan ≈ {co2.realKg.toFixed(2)} kg → {money(co2.realKg * (prices.co2PerKg ?? 0))}.
+            Referencia de volúmenes: ales británicas 1.5–2.2, ales y lagers americanas 2.2–2.7, trigo y belgas 2.8–4.5.
+            El factor de consumo es un supuesto: ajústalo con lo que baje tu cilindro en un lote real.
+          </p>
+        </>;
+      })()}
 
       <h3>Envasado</h3>
       <div className="grid">

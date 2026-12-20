@@ -76,6 +76,8 @@ export function defaultPriceBook(): PriceBook {
     electricityPerKwh: 3,
     waterPerM3: 30,
     gasPerKg: 20,
+    // Ejemplo: CO₂ grado alimenticio en recarga de cilindro.
+    co2PerKg: 45,
     packages: [
       { id: 'botella-355', name: 'Botella ámbar 355 mL', volumeMl: 355, containerPrice: 6, closurePrice: 0.5, labelPrice: 2 },
       { id: 'botella-500', name: 'Botella ámbar 500 mL', volumeMl: 500, containerPrice: 8, closurePrice: 0.5, labelPrice: 2.5 },
