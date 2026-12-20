@@ -134,6 +134,12 @@ export function YeastsPage({ yeasts, onChange }: Props) {
               </label>
             )}
             <label>Precio por {packLabel(draft)}<NumField value={draft.pricePerPack} placeholder="0 = sin precio" onChange={(v) => set('pricePerPack', v)} /></label>
+            {draft.form === 'dry' && draft.packSize > 0 && (
+              <label>Precio por gramo
+                <NumField value={Math.round((draft.pricePerPack / draft.packSize) * 100) / 100} placeholder="0 = sin precio"
+                  onChange={(v) => set('pricePerPack', Math.round(v * draft.packSize * 100) / 100)} />
+              </label>
+            )}
           </div>
           <label className="full">Notas
             <textarea rows={2} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
@@ -188,7 +194,10 @@ export function YeastsPage({ yeasts, onChange }: Props) {
                 <td>{FLOCCULATION_LABELS[y.flocculation]}</td>
                 <td className="num">{y.alcoholTolerancePct ? `${fmt(y.alcoholTolerancePct)} %` : '—'}</td>
                 <td className="num">{fmt(y.cellsPerUnitBillion)} mil M/{YEAST_CELLS_PER[y.form]}</td>
-                <td className="num">{y.pricePerPack ? `${fmt(y.pricePerPack, 2)} / ${packLabel(y)}` : '—'}</td>
+                <td className="num">
+                  {y.pricePerPack ? `${fmt(y.pricePerPack, 2)} / ${packLabel(y)}` : '—'}
+                  {y.pricePerPack > 0 && y.form === 'dry' && y.packSize > 0 && <small> ({fmt(y.pricePerPack / y.packSize, 2)} / g)</small>}
+                </td>
                 <td className="row-actions">
                   <button onClick={() => setDraft({ ...y })}>Editar</button>
                   <button className="danger" onClick={() => remove(y)}>Borrar</button>
