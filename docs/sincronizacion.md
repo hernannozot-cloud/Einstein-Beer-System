@@ -1,7 +1,7 @@
 # Sincronizar entre computadoras (Supabase)
 
 La app guarda todo en el navegador. Si además inicias sesión con tu correo, sube y baja tus
-recetas, perfiles de agua, maltas, lúpulos y precios a una base de datos en Supabase, así
+recetas, perfiles de agua, maltas, lúpulos, levaduras y precios a una base de datos en Supabase, así
 ves lo mismo en todas tus computadoras. Cada persona ve solo sus propios datos.
 
 Se hace **una sola vez** y toma unos 15 minutos.
@@ -55,7 +55,7 @@ Se hace **una sola vez** y toma unos 15 minutos.
 
 - **Sin internet** la app sigue funcionando; los cambios se suben solos al reconectar.
 - Se sincroniza al cambiar algo (a los 1.5 s), al volver a la pestaña y cada minuto.
-- Si cambiaste lo mismo en dos computadoras sin conexión, las recetas, maltas, lúpulos y perfiles
+- Si cambiaste lo mismo en dos computadoras sin conexión, las recetas, maltas, lúpulos, levaduras y perfiles
   se juntan (gana la versión editada más reciente de cada receta). En la lista de precios gana
   la última computadora que sincronizó. Una receta borrada en una computadora mientras la otra
   la editaba sin conexión puede reaparecer.

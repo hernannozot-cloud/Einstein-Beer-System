@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { HopVariety, Malt, Recipe } from './lib/types';
+import type { HopVariety, Malt, Recipe, YeastStrain } from './lib/types';
 import {
-  blankRecipe, loadHops, loadMalts, loadRecipes, sampleRecipe, saveHops, saveMalts, saveRecipes,
+  blankRecipe, loadHops, loadMalts, loadRecipes, loadYeasts, sampleRecipe, saveHops, saveMalts, saveRecipes, saveYeasts,
 } from './lib/storage';
 import { RecipeEditor } from './components/RecipeEditor';
 import { WaterProfilesPage } from './components/WaterProfilesPage';
 import { MaltsPage } from './components/MaltsPage';
 import { HopsPage } from './components/HopsPage';
+import { YeastsPage } from './components/YeastsPage';
 import { CloudPanel } from './components/CloudPanel';
 import { onRemoteData, startCloud } from './lib/cloud';
 
@@ -16,14 +17,16 @@ export default function App() {
     return stored.length ? stored : [sampleRecipe()];
   });
   const [selectedId, setSelectedId] = useState<string>(() => recipes[0]?.id ?? '');
-  const [view, setView] = useState<'recipes' | 'water' | 'malts' | 'hops'>('recipes');
+  const [view, setView] = useState<'recipes' | 'water' | 'malts' | 'hops' | 'yeasts'>('recipes');
   const [malts, setMalts] = useState<Malt[]>(loadMalts);
   const [hops, setHops] = useState<HopVariety[]>(loadHops);
+  const [yeasts, setYeasts] = useState<YeastStrain[]>(loadYeasts);
 
   useEffect(() => saveRecipes(recipes), [recipes]);
   // Se guarda también la primera vez, para que las recetas encuentren las maltas del catálogo base por id.
   useEffect(() => saveMalts(malts), [malts]);
   useEffect(() => saveHops(hops), [hops]);
+  useEffect(() => saveYeasts(yeasts), [yeasts]);
 
   // Sincronización: cuando llegan datos de otra computadora se vuelven a leer y se redibujan
   // las pantallas que leen directo del navegador (precios, perfiles de agua).
@@ -35,6 +38,7 @@ export default function App() {
       setRecipes(stored.length ? stored : [sampleRecipe()]);
       setMalts(loadMalts());
       setHops(loadHops());
+      setYeasts(loadYeasts());
       setDataVersion((v) => v + 1);
     });
   }, []);
@@ -74,6 +78,9 @@ export default function App() {
           <button className={view === 'hops' ? 'active' : ''} onClick={() => setView('hops')}>
             <span className="menu-icon" aria-hidden="true">🌿</span> LÚPULOS
           </button>
+          <button className={view === 'yeasts' ? 'active' : ''} onClick={() => setView('yeasts')}>
+            <span className="menu-icon" aria-hidden="true">🧫</span> LEVADURAS
+          </button>
         </nav>
         <button className="primary" onClick={() => add(blankRecipe())}>+ Nueva receta</button>
         <ul className="recipe-list">
@@ -95,12 +102,15 @@ export default function App() {
         {view === 'water' && <WaterProfilesPage />}
         {view === 'malts' && <MaltsPage malts={malts} onChange={setMalts} />}
         {view === 'hops' && <HopsPage hops={hops} onChange={setHops} />}
+        {view === 'yeasts' && <YeastsPage yeasts={yeasts} onChange={setYeasts} />}
         {view === 'recipes' && selected && (
           <RecipeEditor
             key={selected.id}
             recipe={selected}
             malts={malts}
             hopCatalog={hops}
+            yeastCatalog={yeasts}
+            onYeastsChange={setYeasts}
             onMaltsChange={setMalts}
             onHopsChange={setHops}
             onChange={update}

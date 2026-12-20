@@ -1,10 +1,11 @@
 // Guarda las recetas en el navegador (localStorage). Si hay sesión iniciada, también se sincronizan con la nube.
-import type { HopVariety, Malt, Recipe, WaterProfile } from './types';
+import type { HopVariety, Malt, Recipe, WaterProfile, YeastStrain } from './types';
 import { newId } from './id';
 import { writeLocal } from './localStore';
 import { defaultWater } from './water';
 import { defaultMalts } from '../data/malts';
 import { defaultHops } from '../data/hops';
+import { defaultYeasts } from '../data/yeasts';
 
 const KEY = 'ebs.recipes.v1';
 
@@ -41,8 +42,8 @@ export function sampleRecipe(): Recipe {
       { id: newId(), name: 'Cascade', amountG: 40, alphaAcid: 5.5, timeMin: 0, use: 'dryhop', form: 'pellet' },
     ],
     yeast: {
-      name: 'SafAle US-05', kind: 'ale', form: 'dry', attenuation: 78, amount: 11.5,
-      cellsPerUnitBillion: 15, viability: 100,
+      yeastId: 'base-fermentis-us-05', name: 'SafAle US-05', kind: 'ale', form: 'dry', attenuation: 80, amount: 11.5,
+      cellsPerUnitBillion: 15, viability: 100, packSize: 11.5,
     },
     water: {
       ...defaultWater(),
@@ -117,4 +118,26 @@ export function missingBaseHops(current: HopVariety[]): HopVariety[] {
 
 export function saveHops(hops: HopVariety[]): void {
   writeLocal(HOPS_KEY, hops);
+}
+
+// Catálogo de levaduras del usuario. La primera vez se llena con el catálogo base.
+const YEASTS_KEY = 'ebs.yeasts.v1';
+
+export function loadYeasts(): YeastStrain[] {
+  try {
+    const raw = localStorage.getItem(YEASTS_KEY);
+    if (raw) return JSON.parse(raw) as YeastStrain[];
+  } catch {
+    // Dato corrupto: se vuelve al catálogo base.
+  }
+  return defaultYeasts();
+}
+
+export function missingBaseYeasts(current: YeastStrain[]): YeastStrain[] {
+  const have = new Set(current.map((y) => y.id));
+  return defaultYeasts().filter((y) => !have.has(y.id));
+}
+
+export function saveYeasts(yeasts: YeastStrain[]): void {
+  writeLocal(YEASTS_KEY, yeasts);
 }

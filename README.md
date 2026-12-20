@@ -15,6 +15,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - **Perfil de agua** (menú): alta de tus análisis de agua con nombre, fuente (red municipal, lluvia, manantial, pozo), pH, cationes y aniones en mg/L, con chequeo de balance iónico.
 - **Maltas** (menú lateral): catálogo editable con ~140 maltas de Weyermann, Château, Briess, BestMalz, Viking, Crisp, Simpsons, Dingemans, Rahr, Gladfield, Malteurop, Avangard y genéricas; tipo (base, trigo, especial de horno, caramelo, tostada, ácida, ahumada, adjunto, extracto, azúcar), color en °Lovibond con SRM/EBC, extracto FGDB, humedad, poder diastásico, uso máximo, precio y stock. En la receta avisa si te pasas del uso máximo, si no alcanza el poder diastásico o el stock, y suma el costo de las maltas.
 - **Lúpulos** (menú lateral): ~110 variedades (EE.UU., Alemania, Reino Unido, Rep. Checa, Eslovenia, Francia, Polonia, Nueva Zelanda, Australia, Japón, Sudáfrica) con origen, uso, rango típico de alfa, % de alfa de tu lote, presentación (pellet T90, T45, Cryo/LupuLN2, flor, extracto CO2, aceite), aromas, precio y stock. En la receta el IBU usa el % de alfa de cada adición y la utilización de su presentación.
+- **Levaduras** (menú lateral): ~165 cepas de Fermentis, Lallemand/LalBrew, White Labs, Wyeast, Imperial, Omega, Mangrove Jack's, CellarScience, Lalvin y slurry cosechado, con tipo, formato (seca, líquida, slurry), atenuación mín–máx, temperatura, floculación, tolerancia al alcohol, células y precio por paquete. Datos aproximados. En la receta se elige la cepa: su atenuación promedio da la FG y su formato define la unidad (g, sobres, mL), las células y la cantidad sugerida para la tasa de inoculación.
 - **Agua y sales**: agua de partida y objetivo (Ca, Mg, Na, Cl, SO₄, HCO₃) con perfiles predefinidos editables y perfiles propios guardados; gramos de yeso, cloruro de calcio, Epsom, sal y bicarbonato repartidos entre macerado y lavado; ratio sulfato/cloruro; **pH de macerado estimado** y ácido láctico sugerido.
 
 El costeo del lote toma solo los gramos de sales calculados en "Agua y sales".
@@ -67,6 +68,7 @@ src/lib/styles.ts     estilos BJCP y comparación de rangos
 src/lib/water.ts      agua, sales y pH de macerado (pruebas en water.test.ts)
 src/lib/malts.ts      catálogo de maltas: PPG, color, chequeos de la receta (pruebas en malts.test.ts)
 src/lib/hops.ts       catálogo de lúpulos: % alfa del lote, presentación, chequeos (pruebas en hops.test.ts)
+src/lib/yeasts.ts     catálogo de levaduras: nombre en receta, cantidad sugerida, avisos (pruebas en yeasts.test.ts)
 src/lib/syncEngine.ts sincronización entre computadoras: versiones y combinación de datos (pruebas en syncEngine.test.ts)
 src/lib/cloud.ts      conexión con Supabase (sesión por correo); apagada si no hay variables
 supabase/schema.sql   tablas, lista de correos permitidos y permisos por usuario
