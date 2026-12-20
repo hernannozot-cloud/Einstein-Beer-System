@@ -65,3 +65,27 @@ describe('brewhouse', () => {
     expect(rep.maxBatchByKettleL).toBeNull();
   });
 });
+
+describe('fondo muerto del HLT y tuberías', () => {
+  it('ocupa lugar en cada llenado y se suma una vez al agua a calentar', () => {
+    const base = brew(330, 80);
+    const r = { ...base, volumes: { ...base.volumes!, equipment: { ...base.volumes!.equipment, hltDeadspaceL: 10 } } };
+    const before = checkBrewhouse(base);
+    const after = checkBrewhouse(r);
+    const need = (rep: typeof after, s: string) => rep.checks.find((c) => c.label.includes(s))!.needL;
+    expect(need(after, 'macerado') - need(before, 'macerado')).toBeCloseTo(10, 5);
+    expect(need(after, 'lavado') - need(before, 'lavado')).toBeCloseTo(10, 5);
+    expect(after.waterToHeatL - before.waterToHeatL).toBeCloseTo(10, 5);
+    // No cambia el volumen de mosto ni el agua que entra al macerado.
+    expect(computeVolumes(r).preBoilHotL).toBeCloseTo(computeVolumes(base).preBoilHotL, 5);
+    expect(computeVolumes(r).totalWaterL).toBeCloseTo(computeVolumes(base).totalWaterL, 5);
+  });
+
+  it('puede hacer que el sparge ya no entre en el HLT', () => {
+    const base = brew(330, 80);
+    const sparge = checkBrewhouse(base).checks.find((c) => c.label.includes('lavado'))!;
+    const dead = 500 - sparge.needL + 1;
+    const r = { ...base, volumes: { ...base.volumes!, equipment: { ...base.volumes!.equipment, hltDeadspaceL: dead } } };
+    expect(checkBrewhouse(r).checks.find((c) => c.label.includes('lavado'))!.ok).toBe(false);
+  });
+});
