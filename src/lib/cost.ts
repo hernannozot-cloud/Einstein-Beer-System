@@ -72,7 +72,7 @@ export interface RecipeCostInputs {
   extras: ExtraCost[];
 }
 
-/** Supuesto: un sobre de levadura seca trae 11.5 g. */
+/** Supuesto: un sobre de levadura seca trae 11.5 g (si la receta no trae el tamaño del sobre de su cepa). */
 export const DRY_YEAST_PACK_G = 11.5;
 
 export const DEFAULT_COST_INPUTS: RecipeCostInputs = {
@@ -163,9 +163,17 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
   }
   if (r.yeast.name.trim() && r.yeast.amount > 0) {
     // Supuesto: se compran sobres enteros; lo que sobra del último sobre se cuenta como gastado.
-    const packs = Math.ceil(r.yeast.form === 'dry' ? r.yeast.amount / DRY_YEAST_PACK_G - 1e-9 : r.yeast.amount - 1e-9);
-    priced('levadura', r.yeast.name, packs, packs === 1 ? 'sobre' : 'sobres',
-      findPrice(prices.yeastPerPack, r.yeast.name), 'sobre', packs);
+    // El slurry se cobra proporcional a los mL (precio por "paquete" de packSize mL, 1000 si no hay).
+    const y = r.yeast;
+    const price = findPrice(prices.yeastPerPack, y.name);
+    if (y.form === 'slurry') {
+      const packMl = y.packSize && y.packSize > 0 ? y.packSize : 1000;
+      priced('levadura', y.name, y.amount, 'mL', price, `${packMl} mL`, y.amount / packMl);
+    } else {
+      const packG = y.packSize && y.packSize > 0 ? y.packSize : DRY_YEAST_PACK_G;
+      const packs = Math.ceil(y.form === 'dry' ? y.amount / packG - 1e-9 : y.amount - 1e-9);
+      priced('levadura', y.name, packs, packs === 1 ? 'sobre' : 'sobres', price, 'sobre', packs);
+    }
   }
   // Las sales de "Agua y sales" entran solas; las manuales se suman (si repiten nombre, se acumulan).
   for (const s of groupByName([...waterSaltUses(r), ...inputs.salts], (s) => s.name, (s) => s.amountG)) {

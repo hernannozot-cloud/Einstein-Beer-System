@@ -98,23 +98,59 @@ export interface Hop {
   form: HopForm;
 }
 
-export type YeastKind = 'ale' | 'lager';
-export type YeastForm = 'liquid' | 'dry';
+/** Tipo de levadura. Solo 'lager' usa la tasa de inoculación de lager; el resto, la de ale. */
+export type YeastKind = 'ale' | 'lager' | 'wheat' | 'belgian' | 'kveik' | 'wild' | 'wine';
+/** Formato: seca (se mide en g), líquida (sobres o paquetes) o slurry cosechado (mL). */
+export type YeastForm = 'liquid' | 'dry' | 'slurry';
+
+export type Flocculation = 'low' | 'medium' | 'medium-high' | 'high' | 'very-high';
+
+/** Cepa de levadura del catálogo del usuario, con los datos de la ficha técnica del laboratorio. */
+export interface YeastStrain {
+  id: string;
+  /** Laboratorio o marca, ej. Fermentis, White Labs. */
+  lab: string;
+  /** Código del laboratorio, ej. US-05, WLP001, 1056. Vacío si la cepa solo tiene nombre. */
+  code: string;
+  name: string;
+  kind: YeastKind;
+  form: YeastForm;
+  /** Atenuación aparente típica, en %. */
+  attenuationMin: number;
+  attenuationMax: number;
+  /** Rango de temperatura de fermentación, en °C. */
+  tempMinC: number;
+  tempMaxC: number;
+  flocculation: Flocculation;
+  /** Tolerancia al alcohol en % ABV. */
+  alcoholTolerancePct: number;
+  /** Miles de millones de células por gramo (seca), por paquete (líquida) o por mL (slurry). */
+  cellsPerUnitBillion: number;
+  /** Tamaño del paquete: g por sobre (seca), 1 (líquida) o mL que cuenta como "paquete" (slurry). */
+  packSize: number;
+  /** Precio por paquete en tu moneda (slurry: por los mL de packSize). 0 = sin precio. */
+  pricePerPack: number;
+  notes: string;
+}
 
 export interface Yeast {
+  /** Cepa del catálogo de la que se copió (opcional: las recetas viejas no lo tienen). */
+  yeastId?: string;
   name: string;
   kind: YeastKind;
   form: YeastForm;
   /** Atenuación aparente esperada en %. */
   attenuation: number;
-  /** Sobres/paquetes (líquida) o gramos (seca). */
+  /** Gramos (seca), sobres (líquida) o mL (slurry). */
   amount: number;
-  /** Miles de millones de células por sobre (líquida) o por gramo (seca). */
+  /** Miles de millones de células por gramo (seca), por sobre (líquida) o por mL (slurry). */
   cellsPerUnitBillion: number;
   /** Viabilidad en % (líquida pierde ~0.7 %/día desde su fabricación). */
   viability: number;
   /** Tasa de inoculación objetivo en millones de células / mL / °Plato. Vacío = automático. */
   pitchRateOverride?: number;
+  /** g por sobre (seca) o mL por paquete (slurry), para el costeo. Vacío = 11.5 g / 1000 mL. */
+  packSize?: number;
 }
 
 export interface Recipe {
