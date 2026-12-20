@@ -93,7 +93,7 @@ export interface Hop {
   amountG: number;
   /** Ácidos alfa en %. */
   alphaAcid: number;
-  /** Minutos de hervor (o de whirlpool). Se ignora en dry hop. */
+  /** Hervor: minutos antes del final del hervor. Whirlpool: minutos de contacto. Se ignora en dry hop. */
   timeMin: number;
   use: HopUse;
   form: HopForm;
@@ -154,6 +154,14 @@ export interface Yeast {
   packSize?: number;
 }
 
+/** Reposo caliente después de apagar el fuego (whirlpool / hop stand), antes de enfriar. */
+export interface WhirlpoolSettings {
+  /** Minutos que el mosto queda caliente antes de enfriar. 0 = se enfría al apagar. */
+  minutes: number;
+  /** Temperatura promedio del mosto durante ese reposo, en °C. */
+  tempC: number;
+}
+
 export interface Recipe {
   id: string;
   name: string;
@@ -171,6 +179,8 @@ export interface Recipe {
   /** Cómo se definen los kg de malta: a mano o calculados desde una OG/ABV objetivo. Opcional (recetas viejas = manual). */
   grainBill?: GrainBillSettings;
   hops: Hop[];
+  /** Whirlpool. Opcional: recetas viejas = sin reposo y 80 °C para las adiciones de whirlpool. */
+  whirlpool?: WhirlpoolSettings;
   yeast: Yeast;
   /** Agua y sales. Opcional: las recetas guardadas antes de este módulo no lo tienen. */
   water?: WaterSettings;

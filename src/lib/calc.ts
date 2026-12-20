@@ -1,6 +1,6 @@
 // Motor de cálculos cerveceros. Funciones puras, sin dependencias de la interfaz,
 // para que se puedan probar y reutilizar (por ejemplo en el módulo de costeo).
-import type { Fermentable, Hop, HopForm, Recipe, Yeast } from './types';
+import type { Fermentable, Hop, HopForm, Recipe, WhirlpoolSettings, Yeast } from './types';
 
 const LB_PER_KG = 2.20462;
 const GAL_PER_L = 0.264172;
@@ -59,16 +59,49 @@ export const HOP_FORM_UTILIZATION: Record<HopForm, number> = {
   pellet: 1.1, pellet45: 1.1, cryo: 1.1, leaf: 1, co2extract: 1.1, oil: 0, other: 1,
 };
 
+export const DEFAULT_WHIRLPOOL: WhirlpoolSettings = { minutes: 0, tempC: 80 };
+
+/**
+ * Utilización relativa al hervor (100 °C = 1) para lúpulo en mosto por debajo del hervor.
+ * Ajuste de J-P Hosom sobre la cinética de isomerización de Malowicki (2005, Oregon State):
+ * U = 2.39e11 · e^(−9773 / T[K]). Da ≈ 0.49 a 90 °C, 0.23 a 80 °C y 0.10 a 70 °C.
+ */
+export function subBoilUtilization(tempC: number): number {
+  if (!(tempC > 0)) return 0;
+  return Math.min(1, 2.39e11 * Math.exp(-9773 / (tempC + 273.15)));
+}
+
+/**
+ * Whirlpool efectivo de la receta. El reposo dura al menos lo que la adición de whirlpool más larga,
+ * porque esos minutos de contacto también son minutos con el mosto caliente.
+ */
+export function resolveWhirlpool(r: Pick<Recipe, 'hops' | 'whirlpool'>): WhirlpoolSettings {
+  const wp = { ...DEFAULT_WHIRLPOOL, ...r.whirlpool };
+  const longest = Math.max(0, ...r.hops.filter((h) => h.use === 'whirlpool').map((h) => h.timeMin));
+  return { minutes: Math.max(wp.minutes, longest), tempC: wp.tempC };
+}
+
+/**
+ * Minutos equivalentes de hervor de una adición. Hervor: sus minutos + el reposo caliente (sigue amargando
+ * después de apagar). Whirlpool: sus minutos de contacto, reducidos según la temperatura.
+ */
+export function effectiveHopMinutes(hop: Hop, wp: WhirlpoolSettings): number {
+  const f = subBoilUtilization(wp.tempC);
+  if (hop.use === 'boil') return hop.timeMin + wp.minutes * f;
+  if (hop.use === 'whirlpool') return hop.timeMin * f;
+  return 0;
+}
+
 /** IBU que aporta una adición de lúpulo (Tinseth), con el % de alfa del lote. Dry hop = 0. */
-export function hopIbu(hop: Hop, boilSg: number, batchSizeL: number): number {
+export function hopIbu(hop: Hop, boilSg: number, batchSizeL: number, wp: WhirlpoolSettings = DEFAULT_WHIRLPOOL): number {
   if (hop.use === 'dryhop' || batchSizeL <= 0) return 0;
   const mgPerL = ((hop.alphaAcid / 100) * hop.amountG * 1000) / batchSizeL;
   const formFactor = HOP_FORM_UTILIZATION[hop.form] ?? 1;
-  return tinsethUtilization(boilSg, hop.timeMin) * mgPerL * formFactor;
+  return tinsethUtilization(boilSg, effectiveHopMinutes(hop, wp)) * mgPerL * formFactor;
 }
 
-export function totalIbu(hops: Hop[], boilSg: number, batchSizeL: number): number {
-  return hops.reduce((sum, h) => sum + hopIbu(h, boilSg, batchSizeL), 0);
+export function totalIbu(hops: Hop[], boilSg: number, batchSizeL: number, wp: WhirlpoolSettings = DEFAULT_WHIRLPOOL): number {
+  return hops.reduce((sum, h) => sum + hopIbu(h, boilSg, batchSizeL, wp), 0);
 }
 
 /** Color SRM por la ecuación de Morey. */
@@ -128,7 +161,7 @@ export function computeRecipe(r: Recipe): RecipeStats {
   const og = originalGravity(r.fermentables, r.batchSizeL, r.efficiency);
   const fg = finalGravity(og, r.yeast.attenuation);
   const boilSg = boilGravity(og, r.batchSizeL, r.boilSizeL);
-  const ibu = totalIbu(r.hops, boilSg, r.batchSizeL);
+  const ibu = totalIbu(r.hops, boilSg, r.batchSizeL, resolveWhirlpool(r));
   const srm = srmMorey(r.fermentables, r.batchSizeL);
   const gu = (og - 1) * 1000;
   return {
