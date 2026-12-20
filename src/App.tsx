@@ -65,7 +65,7 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <h1 className="brand">
-          <img src="logo-light.png" alt="Einstein & Nozot · ¡Haz cerveza, carajo!" />
+          <img src="logo-light.png" alt="Gonzalez & Nozot · Brew, God damn it!" />
           <span>Einstein Beer System</span>
         </h1>
         <nav className="menu">

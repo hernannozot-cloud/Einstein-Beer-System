@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="Einstein &amp; Nozot" width="480"></p>
+<p align="center"><img src="docs/logo.png" alt="Gonzalez &amp; Nozot" width="480"></p>
 
 # Einstein Beer System
 
