@@ -1,6 +1,7 @@
 // Modelo de datos de una receta. Todas las unidades son métricas:
 // volúmenes en litros, maltas en kg, lúpulos en gramos, tiempos en minutos.
 import type { RecipeCostInputs } from './cost';
+import type { GrainBillSettings } from './grainBill';
 
 /** grain = se macera (le afecta la eficiencia); extract/sugar = aportan el 100 %. */
 export type FermentableType = 'grain' | 'extract' | 'sugar' | 'adjunct';
@@ -17,6 +18,8 @@ export interface Fermentable {
   ppg: number;
   /** Color en grados Lovibond. */
   colorLovibond: number;
+  /** % de la molienda (por peso). Solo se usa en el modo "por objetivo". */
+  pct?: number;
 }
 
 export type MaltCategory =
@@ -162,6 +165,8 @@ export interface Recipe {
   /** Eficiencia de macerado en %. */
   efficiency: number;
   fermentables: Fermentable[];
+  /** Cómo se definen los kg de malta: a mano o calculados desde una OG/ABV objetivo. Opcional (recetas viejas = manual). */
+  grainBill?: GrainBillSettings;
   hops: Hop[];
   yeast: Yeast;
   /** Agua y sales. Opcional: las recetas guardadas antes de este módulo no lo tienen. */

@@ -11,6 +11,7 @@ import { alphaOutOfRange, checkHops, findHop, HOP_FORM_LABELS, hopToRecipe } fro
 import { MaltPicker } from './MaltPicker';
 import { checkMalts, findMalt, MIN_DIASTATIC_LINTNER, maltToFermentable } from '../lib/malts';
 import { NumField } from './NumField';
+import { applyGrainTarget, DEFAULT_GRAIN_BILL, effectiveTarget, pctFromKg, pctSum, targetOg, type GrainBillSettings } from '../lib/grainBill';
 import { StylePanel } from './StylePanel';
 import { WaterPanel } from './WaterPanel';
 import { CostPanel } from './CostPanel';
@@ -39,7 +40,20 @@ const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool
 export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYeastsChange, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
-  const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => onChange({ ...r, [k]: v });
+  // En modo "por objetivo" cualquier cambio (lote, eficiencia, estilo, levadura, %) recalcula los kg.
+  const commit = (next: Recipe) => onChange(applyGrainTarget(next));
+  const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => commit({ ...r, [k]: v });
+  const gb = r.grainBill ?? DEFAULT_GRAIN_BILL;
+  const byTarget = gb.mode === 'target';
+  const setGb = (patch: Partial<GrainBillSettings>) => {
+    const next = { ...gb, ...patch };
+    // Al pasar de manual a objetivo, los % salen de los kg que ya tenía la receta.
+    const fermentables = patch.mode === 'target' && !byTarget ? pctFromKg(r.fermentables) : r.fermentables;
+    commit({ ...r, grainBill: next, fermentables });
+  };
+  const target = effectiveTarget(r, gb);
+  const tOg = targetOg(r, gb);
+  const sumPct = pctSum(r.fermentables);
 
   const setFerm = (id: string, patch: Partial<Fermentable>) =>
     set('fermentables', r.fermentables.map((f) => (f.id === id ? { ...f, ...patch } : f)));
@@ -49,7 +63,7 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
 
   const addFerm = (id: string) => {
     const m = malts.find((x) => x.id === id);
-    if (m) set('fermentables', [...r.fermentables, maltToFermentable(m, 1)]);
+    if (m) set('fermentables', [...r.fermentables, { ...maltToFermentable(m, byTarget ? 0 : 1), pct: byTarget ? 0 : undefined }]);
   };
   const maltCheck = checkMalts(r.fermentables, malts);
   const addHop = (id: string) => {
@@ -60,7 +74,12 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
   const strain = findYeast(r.yeast, yeastCatalog);
   const pickYeast = (id: string) => {
     const s = yeastCatalog.find((y) => y.id === id);
-    if (s) set('yeast', yeastToRecipe(s, r.yeast, stats.og, r.batchSizeL));
+    if (!s) return;
+    // En modo por objetivo con ABV, la atenuación de la cepa cambia la OG (y los kg de malta):
+    // la cantidad de levadura se calcula con la OG que resulta después de recalcular la molienda.
+    const next = applyGrainTarget({ ...r, yeast: yeastToRecipe(s, r.yeast, stats.og, r.batchSizeL) });
+    const og = computeRecipe(next).og;
+    onChange({ ...next, yeast: { ...next.yeast, amount: suggestedAmount(next.yeast, og, r.batchSizeL) } });
   };
   // Al cambiar de formato cambian la unidad y las células por unidad.
   const setYeastForm = (form: YeastForm) => {
@@ -101,6 +120,42 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
 
       <section className="card">
         <h2>Maltas y fermentables <small>{stats.totalGrainKg.toFixed(2)} kg</small></h2>
+        <div className="grid">
+          <label>¿Cómo defino las cantidades?
+            <select value={gb.mode} onChange={(e) => setGb({ mode: e.target.value as GrainBillSettings['mode'] })}>
+              <option value="manual">Cargo los kg a mano</option>
+              <option value="target">La app los calcula (por objetivo)</option>
+            </select>
+          </label>
+          {byTarget && (
+            <>
+              <label>Objetivo
+                <select value={gb.targetType} onChange={(e) => setGb({ targetType: e.target.value as GrainBillSettings['targetType'], targetValue: 0 })}>
+                  <option value="abv">% de alcohol (ABV)</option>
+                  <option value="og">Densidad original (OG)</option>
+                </select>
+              </label>
+              <label>{gb.targetType === 'abv' ? 'ABV objetivo (%)' : 'OG objetivo'}
+                <NumField value={gb.targetValue}
+                  placeholder={target?.fromStyle ? `estilo: ${target.value.toFixed(gb.targetType === 'og' ? 3 : 2)}` : 'escribe un valor'}
+                  onChange={(v) => setGb({ targetValue: v })} />
+              </label>
+            </>
+          )}
+        </div>
+        {byTarget && (
+          <p className={tOg && Math.abs(sumPct - 100) < 0.05 ? 'hint' : 'warn-text'}>
+            {!tOg
+              ? 'Este estilo no tiene rango en la guía BJCP: escribe tu objetivo para calcular los kg.'
+              : <>
+                  {target?.fromStyle ? 'Usando el punto medio del estilo. ' : ''}
+                  OG objetivo {tOg.toFixed(3)}
+                  {gb.targetType === 'abv' && ` (con ${r.yeast.attenuation} % de atenuación de la levadura)`}.
+                  {' '}Pon el % de cada malta en la molienda; los kg se calculan con el lote ({r.batchSizeL} L), la eficiencia ({r.efficiency} %) y el PPG.
+                  {Math.abs(sumPct - 100) >= 0.05 && ` Los % suman ${sumPct.toFixed(1)}: se reparten en proporción, pero conviene que sumen 100.`}
+                </>}
+          </p>
+        )}
         <table>
           <thead><tr><th>Nombre</th><th>Tipo</th><th>kg</th><th>%</th><th>PPG</th><th>°L</th><th /></tr></thead>
           <tbody>
@@ -112,11 +167,18 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
                     {Object.entries(FERM_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </td>
-                <td><NumField value={f.amountKg} onChange={(v) => setFerm(f.id, { amountKg: v })} /></td>
-                <td className={`num ${maltCheck.overMaxUse.some((o) => o.name === findMalt(f, malts)?.name) ? 'warn-text' : ''}`}
+                <td className={byTarget ? 'num' : undefined}>
+                  {byTarget ? f.amountKg.toFixed(2) : <NumField value={f.amountKg} onChange={(v) => setFerm(f.id, { amountKg: v })} />}
+                </td>
+                {byTarget ? (
+                  <td className={maltCheck.overMaxUse.some((o) => o.name === findMalt(f, malts)?.name) ? 'warn-cell' : undefined}
+                    title={findMalt(f, malts)?.maxUsePct ? `Uso máximo recomendado: ${findMalt(f, malts)!.maxUsePct} %` : undefined}>
+                    <NumField value={f.pct ?? 0} onChange={(v) => setFerm(f.id, { pct: v })} />
+                  </td>
+                ) : <td className={`num ${maltCheck.overMaxUse.some((o) => o.name === findMalt(f, malts)?.name) ? 'warn-text' : ''}`}
                   title={findMalt(f, malts)?.maxUsePct ? `Uso máximo recomendado: ${findMalt(f, malts)!.maxUsePct} %` : undefined}>
                   {stats.totalGrainKg ? ((f.amountKg / stats.totalGrainKg) * 100).toFixed(1) : '0'}
-                </td>
+                </td>}
                 <td><NumField value={f.ppg} onChange={(v) => setFerm(f.id, { ppg: v })} /></td>
                 <td>
                   <span className="swatch" style={{ background: srmToHex(f.colorLovibond) }} />
