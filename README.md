@@ -10,6 +10,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - **Sincronización entre computadoras** con inicio de sesión por correo (Supabase). Cada persona ve solo sus datos y la app sigue funcionando sin internet. Configuración paso a paso: [docs/sincronizacion.md](docs/sincronizacion.md).
 - Maltas y fermentables, lúpulos y levadura, con un catálogo inicial de valores típicos editables.
 - Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
+- **Kilos de malta por objetivo**: eliges las maltas y el % de cada una en la molienda, fijas un % de alcohol o una OG (o lo dejas vacío y usa el punto medio del estilo BJCP) y la app calcula los kg con el lote, la eficiencia y el PPG. También se pueden cargar los kg a mano.
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
 - Comparación contra los rangos de los **110 estilos de la guía BJCP 2021**.
 - **Perfil de agua** (menú): alta de tus análisis de agua con nombre, fuente (red municipal, lluvia, manantial, pozo), pH, cationes y aniones en mg/L, con chequeo de balance iónico.
@@ -42,6 +43,7 @@ Todas las unidades son métricas (L, kg, g, °C).
 | Cálculo | Fórmula | Supuestos |
 |---|---|---|
 | OG | Σ(kg × PPG × 8.3454 × eficiencia) / L | La eficiencia solo se aplica a granos y adjuntos macerados; extractos y azúcares aportan el 100 %. El volumen es el que entra al fermentador. |
+| kg por objetivo | kg totales = puntos objetivo × L / Σ(%ᵢ × PPGᵢ × 8.3454 × eficiencia) | ABV → OG: OG = 1 + ABV / (131.25 × atenuación). Si el objetivo queda vacío se usa el punto medio del rango BJCP del estilo. Si los % no suman 100 se reparten en proporción. El % es por peso. |
 | FG | 1 + (OG − 1) × (1 − atenuación) | Atenuación aparente de la ficha de la levadura. |
 | ABV | (OG − FG) × 131.25 | Fórmula estándar; pierde precisión arriba de ~8 %. |
 | IBU | Tinseth con el % de alfa del lote | Densidad de hervor = promedio entre pre-hervor y OG. Utilización vs. flor: pellet T90/T45, Cryo y extracto CO2 ×1.10 (CO2 = supuesto); aceite/extracto de aroma = 0. Dry hop = 0. Whirlpool se calcula con sus minutos como si fuera hervor (sobreestima). |
