@@ -1,6 +1,7 @@
-// Guarda las recetas en el navegador (localStorage). No necesita servidor ni cuenta.
+// Guarda las recetas en el navegador (localStorage). Si hay sesión iniciada, también se sincronizan con la nube.
 import type { HopVariety, Malt, Recipe, WaterProfile } from './types';
 import { newId } from './id';
+import { writeLocal } from './localStore';
 import { defaultWater } from './water';
 import { defaultMalts } from '../data/malts';
 import { defaultHops } from '../data/hops';
@@ -17,7 +18,7 @@ export function loadRecipes(): Recipe[] {
 }
 
 export function saveRecipes(recipes: Recipe[]): void {
-  localStorage.setItem(KEY, JSON.stringify(recipes));
+  writeLocal(KEY, recipes);
 }
 
 /** Receta de ejemplo: American Pale Ale de 20 L. */
@@ -49,11 +50,12 @@ export function sampleRecipe(): Recipe {
     },
     notes: '',
     updatedAt: new Date().toISOString(),
+    sample: true,
   };
 }
 
 export function blankRecipe(): Recipe {
-  return { ...sampleRecipe(), name: 'Nueva receta', fermentables: [], hops: [], water: defaultWater(), notes: '' };
+  return { ...sampleRecipe(), sample: undefined, name: 'Nueva receta', fermentables: [], hops: [], water: defaultWater(), notes: '' };
 }
 
 // Perfiles de agua propios del usuario (por ejemplo, el análisis de su agua de la llave).
@@ -69,7 +71,7 @@ export function loadWaterProfiles(): WaterProfile[] {
 }
 
 export function saveWaterProfiles(profiles: WaterProfile[]): void {
-  localStorage.setItem(WATER_KEY, JSON.stringify(profiles));
+  writeLocal(WATER_KEY, profiles);
 }
 
 // Catálogo de maltas del usuario. La primera vez se llena con el catálogo base.
@@ -92,7 +94,7 @@ export function missingBaseMalts(current: Malt[]): Malt[] {
 }
 
 export function saveMalts(malts: Malt[]): void {
-  localStorage.setItem(MALTS_KEY, JSON.stringify(malts));
+  writeLocal(MALTS_KEY, malts);
 }
 
 // Catálogo de lúpulos del usuario. La primera vez se llena con el catálogo base.
@@ -114,5 +116,5 @@ export function missingBaseHops(current: HopVariety[]): HopVariety[] {
 }
 
 export function saveHops(hops: HopVariety[]): void {
-  localStorage.setItem(HOPS_KEY, JSON.stringify(hops));
+  writeLocal(HOPS_KEY, hops);
 }

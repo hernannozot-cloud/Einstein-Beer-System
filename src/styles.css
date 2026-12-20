@@ -88,3 +88,13 @@ label.full { margin-top: 12px; }
 td.warn-cell .numfield { border-color: var(--warn); color: var(--warn); }
 .malt-table td.aroma { white-space: normal; min-width: 160px; font-size: 13px; color: var(--muted); }
 .malt-table { display: block; overflow-x: auto; }
+
+/* Sincronización */
+.cloud { margin-top: 16px; padding-top: 12px; border-top: 1px solid #4a4238; font-size: 13px; }
+.cloud strong { display: block; margin-bottom: 6px; overflow-wrap: anywhere; }
+.cloud form { display: flex; flex-direction: column; gap: 6px; }
+.cloud input { width: 100%; box-sizing: border-box; }
+.cloud .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.cloud .link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.sidebar .hint.error, .sidebar .sync-error, .sidebar .sync-not-allowed { color: #f0a07a; }
+.sidebar .sync-synced { color: #9fcf8f; }

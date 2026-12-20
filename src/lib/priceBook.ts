@@ -2,6 +2,7 @@
 // Los precios por defecto son EJEMPLOS aproximados en pesos mexicanos, no cotizaciones:
 // reemplázalos con lo que pagas a tu proveedor.
 import type { PriceBook } from './cost';
+import { writeLocal } from './localStore';
 
 const KEY = 'ebs.prices.v1';
 
@@ -107,5 +108,5 @@ export function loadPriceBook(): PriceBook {
 }
 
 export function savePriceBook(p: PriceBook): void {
-  localStorage.setItem(KEY, JSON.stringify(p));
+  writeLocal(KEY, p);
 }

@@ -6,7 +6,8 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 
 ## Qué hace hoy
 
-- Crear, editar, duplicar por escalado y borrar recetas (se guardan en el navegador, sin servidor ni cuenta).
+- Crear, editar, duplicar por escalado y borrar recetas (se guardan en el navegador; opcionalmente se sincronizan entre computadoras).
+- **Sincronización entre computadoras** con inicio de sesión por correo (Supabase). Cada persona ve solo sus datos y la app sigue funcionando sin internet. Configuración paso a paso: [docs/sincronizacion.md](docs/sincronizacion.md).
 - Maltas y fermentables, lúpulos y levadura, con un catálogo inicial de valores típicos editables.
 - Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
@@ -66,6 +67,9 @@ src/lib/styles.ts     estilos BJCP y comparación de rangos
 src/lib/water.ts      agua, sales y pH de macerado (pruebas en water.test.ts)
 src/lib/malts.ts      catálogo de maltas: PPG, color, chequeos de la receta (pruebas en malts.test.ts)
 src/lib/hops.ts       catálogo de lúpulos: % alfa del lote, presentación, chequeos (pruebas en hops.test.ts)
+src/lib/syncEngine.ts sincronización entre computadoras: versiones y combinación de datos (pruebas en syncEngine.test.ts)
+src/lib/cloud.ts      conexión con Supabase (sesión por correo); apagada si no hay variables
+supabase/schema.sql   tablas, lista de correos permitidos y permisos por usuario
 src/data/             estilos BJCP 2021, catálogo de ingredientes y perfiles de agua
 src/components/       interfaz (React)
 ```
