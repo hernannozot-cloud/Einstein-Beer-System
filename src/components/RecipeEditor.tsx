@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Fermentable, FermentableType, Hop, HopForm, HopUse, HopVariety, Malt, Recipe, Yeast, YeastForm, YeastKind, YeastStrain } from '../lib/types';
-import { computeRecipe, hopIbu, srmToHex } from '../lib/calc';
+import { computeRecipe, DEFAULT_WHIRLPOOL, hopIbu, resolveWhirlpool, srmToHex, subBoilUtilization } from '../lib/calc';
 import { BJCP_STYLES, findStyle } from '../lib/styles';
 import { scaleRecipe } from '../lib/scale';
 import {
@@ -44,6 +44,9 @@ const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool
 
 export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYeastsChange, equipment, onOpenBrewhouse, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
+  const wpIn = { ...DEFAULT_WHIRLPOOL, ...r.whirlpool };
+  const wp = resolveWhirlpool(r);
+  const fmtTemp = (t: number) => (Math.round(t * 10) / 10).toString();
   const style = findStyle(r.styleId);
   // En modo "por objetivo" cualquier cambio (lote, eficiencia, estilo, levadura, %) recalcula los kg.
   // Con el cálculo de volúmenes activo, cualquier cambio (lote, lúpulos, equipo) recalcula el pre-hervor.
@@ -208,8 +211,21 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
 
       <section className="card">
         <h2>Lúpulos <small>{stats.ibu.toFixed(1)} IBU</small></h2>
+        <div className="grid">
+          <label title="Tiempo que el mosto queda caliente después de apagar el fuego y antes de enfriar. 0 = enfrías apenas apagas.">
+            Whirlpool, antes de enfriar (min)
+            <NumField value={wpIn.minutes} onChange={(v) => set('whirlpool', { ...wpIn, minutes: v })} />
+          </label>
+          <label title="Temperatura promedio del mosto durante el reposo. Sin enfriar suele quedar en 90–95 °C; un hop stand típico es 75–80 °C.">
+            Temperatura del whirlpool (°C)
+            <NumField value={wpIn.tempC} onChange={(v) => set('whirlpool', { ...wpIn, tempC: v })} />
+          </label>
+        </div>
+        {wp.minutes > wpIn.minutes && (
+          <p className="hint">El reposo se toma de {wp.minutes} min porque es lo que dura la adición de whirlpool más larga.</p>
+        )}
         <table>
-          <thead><tr><th>Nombre</th><th>g</th><th>% alfa del lote</th><th>Uso</th><th title="Minutos que el lúpulo hierve, contados hasta el final del hervor. 60 = al arrancar un hervor de 60 min; 0 = al apagar el fuego. En whirlpool, minutos de contacto.">min antes del final</th><th>Presentación</th><th>IBU</th><th /></tr></thead>
+          <thead><tr><th>Nombre</th><th>g</th><th>% alfa del lote</th><th>Uso</th><th title="Hervor: minutos que el lúpulo hierve, contados hasta el final del hervor (60 = al arrancar un hervor de 60 min; 0 = al apagar el fuego). Whirlpool: minutos que el lúpulo está en el mosto caliente.">min</th><th>Presentación</th><th>IBU</th><th /></tr></thead>
           <tbody>
             {r.hops.map((h) => (
               <tr key={h.id}>
@@ -230,7 +246,7 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
                     {Object.entries(HOP_FORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </td>
-                <td className="num">{hopIbu(h, stats.boilSg, r.batchSizeL).toFixed(1)}</td>
+                <td className="num">{hopIbu(h, stats.boilSg, r.batchSizeL, wp).toFixed(1)}</td>
                 <td><button className="icon" aria-label="Quitar" onClick={() => set('hops', r.hops.filter((x) => x.id !== h.id))}>×</button></td>
               </tr>
             ))}
@@ -257,14 +273,17 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
           ))}
         </div>
         <p className="hint">
-          <strong>Minutos:</strong> cuánto hierve el lúpulo, contado hasta el final del hervor (no desde el inicio). 60 = lo
-          agregás al arrancar un hervor de 60 min; 15 = cuando faltan 15 min; 0 = al apagar el fuego. Si el hervor dura 90 min,
-          la adición de 60 va 30 min después de que empiece a hervir. En whirlpool son los minutos de contacto.
+          <strong>Minutos:</strong> en hervor, cuánto hierve el lúpulo, contado hasta el final del hervor (no desde el inicio).
+          60 = lo agregás al arrancar un hervor de 60 min; 15 = cuando faltan 15 min; 0 = al apagar el fuego. Si el hervor dura
+          90 min, la adición de 60 va 30 min después de que empiece a hervir. En whirlpool, cuántos minutos está el lúpulo en el
+          mosto caliente.
         </p>
         <p className="hint">
           IBU por Tinseth con el % de alfa de cada adición. Utilización respecto a la flor: pellet T90, T45, Cryo y
-          extracto CO2 ×1.10; aceite/extracto de aroma no amarga. Whirlpool se calcula con sus minutos como si fuera
-          hervor: tiende a sobreestimar.
+          extracto CO2 ×1.10; aceite/extracto de aroma no amarga. Con el fuego apagado el lúpulo sigue amargando, pero menos:
+          a {fmtTemp(wp.tempC)} °C amarga el {Math.round(subBoilUtilization(wp.tempC) * 100)} % de lo que amargaría hirviendo
+          (modelo de Malowicki ajustado por Hosom). Eso se aplica a las adiciones de whirlpool y también a los lúpulos del hervor,
+          que siguen amargando durante el reposo.
         </p>
       </section>
 
