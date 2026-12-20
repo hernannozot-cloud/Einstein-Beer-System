@@ -100,3 +100,8 @@ td.warn-cell .numfield { border-color: var(--warn); color: var(--warn); }
 .sidebar .sync-synced { color: #9fcf8f; }
 .calc-value { display: block; padding: 6px 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .calc-value small { color: var(--muted); font-weight: normal; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent, #cc7a2c); text-decoration: underline; cursor: pointer; font: inherit; }
+label.check { display: flex; align-items: center; gap: 8px; flex-direction: row; }
+label.check input { width: auto; }
+details { margin-top: 12px; }
+details summary { cursor: pointer; font-weight: 600; font-size: 14px; }

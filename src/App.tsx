@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { HopVariety, Malt, Recipe, YeastStrain } from './lib/types';
 import {
-  blankRecipe, loadHops, loadMalts, loadRecipes, loadYeasts, sampleRecipe, saveHops, saveMalts, saveRecipes, saveYeasts,
+  blankRecipe, loadEquipment, loadHops, loadMalts, saveEquipment, loadRecipes, loadYeasts, sampleRecipe, saveHops, saveMalts, saveRecipes, saveYeasts,
 } from './lib/storage';
 import { RecipeEditor } from './components/RecipeEditor';
 import { WaterProfilesPage } from './components/WaterProfilesPage';
@@ -9,6 +9,8 @@ import { MaltsPage } from './components/MaltsPage';
 import { HopsPage } from './components/HopsPage';
 import { YeastsPage } from './components/YeastsPage';
 import { CloudPanel } from './components/CloudPanel';
+import { BrewhousePage } from './components/BrewhousePage';
+import { linkEquipment, starterBrewhouse, withDefaultBrewhouse, type EquipmentProfile } from './lib/volumes';
 import { onRemoteData, startCloud } from './lib/cloud';
 
 export default function App() {
@@ -17,7 +19,11 @@ export default function App() {
     return stored.length ? stored : [sampleRecipe()];
   });
   const [selectedId, setSelectedId] = useState<string>(() => recipes[0]?.id ?? '');
-  const [view, setView] = useState<'recipes' | 'water' | 'malts' | 'hops' | 'yeasts'>('recipes');
+  const [view, setView] = useState<'recipes' | 'brewhouse' | 'water' | 'malts' | 'hops' | 'yeasts'>('recipes');
+  const [equipment, setEquipment] = useState<EquipmentProfile[]>(() => {
+    const list = loadEquipment();
+    return list.length ? list : [starterBrewhouse()];
+  });
   const [malts, setMalts] = useState<Malt[]>(loadMalts);
   const [hops, setHops] = useState<HopVariety[]>(loadHops);
   const [yeasts, setYeasts] = useState<YeastStrain[]>(loadYeasts);
@@ -27,6 +33,13 @@ export default function App() {
   useEffect(() => saveMalts(malts), [malts]);
   useEffect(() => saveHops(hops), [hops]);
   useEffect(() => saveYeasts(yeasts), [yeasts]);
+  useEffect(() => saveEquipment(equipment), [equipment]);
+
+  // Al cambiar un brewhouse, las recetas que lo usan toman sus datos nuevos.
+  const changeEquipment = (list: EquipmentProfile[]) => {
+    setEquipment(list);
+    setRecipes((rs) => rs.map((r) => linkEquipment(r, list)));
+  };
 
   // Sincronización: cuando llegan datos de otra computadora se vuelven a leer y se redibujan
   // las pantallas que leen directo del navegador (precios, perfiles de agua).
@@ -39,6 +52,8 @@ export default function App() {
       setMalts(loadMalts());
       setHops(loadHops());
       setYeasts(loadYeasts());
+      const eq = loadEquipment();
+      setEquipment(eq.length ? eq : [starterBrewhouse()]);
       setDataVersion((v) => v + 1);
     });
   }, []);
@@ -69,6 +84,9 @@ export default function App() {
           <span>Beer Software</span>
         </h1>
         <nav className="menu">
+          <button className={view === 'brewhouse' ? 'active' : ''} onClick={() => setView('brewhouse')}>
+            <span className="menu-icon" aria-hidden="true">⚙️</span> BREWHOUSE
+          </button>
           <button className={view === 'water' ? 'active' : ''} onClick={() => setView('water')}>
             <span className="menu-icon" aria-hidden="true">💧</span> PERFIL DE AGUA
           </button>
@@ -82,7 +100,7 @@ export default function App() {
             <span className="menu-icon" aria-hidden="true">🧫</span> LEVADURAS
           </button>
         </nav>
-        <button className="primary" onClick={() => add(blankRecipe())}>+ Nueva receta</button>
+        <button className="primary" onClick={() => add(withDefaultBrewhouse(blankRecipe(), equipment))}>+ Nueva receta</button>
         <ul className="recipe-list">
           {recipes.map((r) => (
             <li key={r.id}>
@@ -99,6 +117,7 @@ export default function App() {
         <CloudPanel />
       </aside>
       <main key={dataVersion}>
+        {view === 'brewhouse' && <BrewhousePage profiles={equipment} onChange={changeEquipment} />}
         {view === 'water' && <WaterProfilesPage />}
         {view === 'malts' && <MaltsPage malts={malts} onChange={setMalts} />}
         {view === 'hops' && <HopsPage hops={hops} onChange={setHops} />}
@@ -111,6 +130,8 @@ export default function App() {
             hopCatalog={hops}
             yeastCatalog={yeasts}
             onYeastsChange={setYeasts}
+            equipment={equipment}
+            onOpenBrewhouse={() => setView('brewhouse')}
             onMaltsChange={setMalts}
             onHopsChange={setHops}
             onChange={update}

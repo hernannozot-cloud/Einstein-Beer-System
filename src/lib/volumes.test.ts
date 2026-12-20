@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyVolumes, computeVolumes, defaultEquipment, effectiveBoilMin, kettleHopKg, type VolumeSettings } from './volumes';
+import {
+  applyVolumes, computeVolumes, defaultEquipment, defaultProfile, effectiveBoilMin, kettleHopKg, linkEquipment, starterBrewhouse,
+  withDefaultBrewhouse, type VolumeSettings,
+} from './volumes';
 import { sampleRecipe } from './storage';
 import { scaleRecipe } from './scale';
 import { waterVolumes } from './water';
@@ -74,5 +77,34 @@ describe('volúmenes de atrás para adelante', () => {
     expect(sampleRecipe().boilSizeL).toBeGreaterThan(24);
     expect(sampleRecipe().boilSizeL).toBeLessThan(26.5);
     expect(kettleHopKg(sampleRecipe().hops)).toBeCloseTo(0.045, 5);
+  });
+});
+
+describe('perfiles de brewhouse', () => {
+  const list = [
+    { ...starterBrewhouse(), isDefault: false },
+    { ...defaultEquipment(500), id: 'bh500', name: 'Brewhouse 3 × 500 L', evaporationLh: 40, kettleCapacityL: 500, isDefault: true },
+  ];
+
+  it('las recetas nuevas usan el predeterminado, sin la marca de predeterminado', () => {
+    const r = withDefaultBrewhouse({ ...sampleRecipe(), batchSizeL: 300 }, list);
+    expect(r.volumes!.equipment.id).toBe('bh500');
+    expect(r.volumes!.equipment.isDefault).toBeUndefined();
+    expect(r.boilSizeL).toBe(applyVolumes(r).boilSizeL);
+    expect(defaultProfile([])).toBeUndefined();
+  });
+
+  it('al cambiar el perfil se actualizan las recetas que lo usan y se recalcula el pre-hervor', () => {
+    const r = withDefaultBrewhouse({ ...sampleRecipe(), batchSizeL: 300 }, list);
+    const edited = list.map((p) => (p.id === 'bh500' ? { ...p, evaporationLh: 60 } : p));
+    const r2 = linkEquipment(r, edited);
+    expect(r2.volumes!.equipment.evaporationLh).toBe(60);
+    expect(r2.boilSizeL).toBeCloseTo(r.boilSizeL + 20, 1);
+    expect(linkEquipment(r2, edited)).toBe(r2); // sin cambios, misma receta
+  });
+
+  it('si el perfil se borra, la receta conserva su copia', () => {
+    const r = withDefaultBrewhouse(sampleRecipe(), list);
+    expect(linkEquipment(r, [])).toBe(r);
   });
 });

@@ -16,7 +16,7 @@ import { StylePanel } from './StylePanel';
 import { WaterPanel } from './WaterPanel';
 import { CostPanel } from './CostPanel';
 import { VolumesPanel } from './VolumesPanel';
-import { applyVolumes } from '../lib/volumes';
+import { applyVolumes, type EquipmentProfile } from '../lib/volumes';
 
 interface Props {
   recipe: Recipe;
@@ -27,6 +27,9 @@ interface Props {
   /** Catálogo de levaduras del usuario (sección Levaduras). */
   yeastCatalog: YeastStrain[];
   onYeastsChange: (y: YeastStrain[]) => void;
+  /** Brewhouses del menú Brewhouse. */
+  equipment: EquipmentProfile[];
+  onOpenBrewhouse: () => void;
   onMaltsChange: (m: Malt[]) => void;
   onHopsChange: (h: HopVariety[]) => void;
   onChange: (r: Recipe) => void;
@@ -39,7 +42,7 @@ const FERM_TYPES: Record<FermentableType, string> = {
 };
 const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool', dryhop: 'Dry hop' };
 
-export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYeastsChange, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
+export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYeastsChange, equipment, onOpenBrewhouse, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
   // En modo "por objetivo" cualquier cambio (lote, eficiencia, estilo, levadura, %) recalcula los kg.
@@ -124,7 +127,7 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
         </div>
       </section>
 
-      <VolumesPanel recipe={r} onChange={(v) => set('volumes', v)} />
+      <VolumesPanel recipe={r} profiles={equipment} onOpenBrewhouse={onOpenBrewhouse} onChange={(v) => set('volumes', v)} />
 
       <StylePanel stats={stats} style={style} />
 
