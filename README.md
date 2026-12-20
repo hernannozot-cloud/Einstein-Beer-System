@@ -11,6 +11,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - Maltas y fermentables, lúpulos y levadura, con un catálogo inicial de valores típicos editables.
 - Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
 - **Kilos de malta por objetivo**: eliges las maltas y el % de cada una en la molienda, fijas un % de alcohol o una OG (o lo dejas vacío y usa el punto medio del estilo BJCP) y la app calcula los kg con el lote, la eficiencia y el PPG. También se pueden cargar los kg a mano.
+- **Brewday** (menú lateral): registro de cada lote producido. Se crea desde una receta (copia lo planeado: OG, FG, ABV, volúmenes, agua, pH de macerado, eficiencia; si el lote es de otro tamaño se escala). Se cargan los valores del día de cocción (agua y temperatura de macerado y lavado, pH, volumen y densidad pre-hervor, volumen al final del hervor, OG, litros al fermentador, temperatura de inoculación, FG, pH final, litros envasados) y una lista libre de mediciones con fecha y hora (densidad, temperatura, pH, volumen, nota) para seguir la fermentación. Muestra planeado vs real con ABV, atenuación, eficiencia pre-hervor y al fermentador, y evaporación reales. Se sincroniza igual que las recetas.
 - **Brewhouse** (menú lateral): perfiles de tu equipo con capacidad del HLT y su fondo muerto con tuberías (se suma al agua a calentar y a cada llenado), macerador y olla de hervor/whirlpool, % libre en la olla, evaporación, contracción, pérdidas en olla y mangueras, absorción del lúpulo y del grano, fondo muerto y volumen del grano. Uno es el predeterminado para las recetas nuevas; si cambias un perfil, se actualizan las recetas que lo usan.
 - **Volúmenes del lote**: en cada receta eliges el brewhouse y la app calcula de atrás para adelante, desde los litros netos al fermentador, el **volumen pre-hervor** y el **agua total**. Solo avisa en la receta si algún tanque no alcanza (y el lote máximo de la olla); el detalle va plegado en "Ver el cálculo".
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
@@ -59,6 +60,8 @@ Todas las unidades son métricas (L, kg, g, °C).
 | Volúmenes de agua | automáticos si se dejan en 0 | Macerado 3 L/kg de grano. Lavado = pre-hervor + 1 L/kg absorbido por el grano − macerado. |
 | pH de macerado | pH_DI + (alcalinidad residual mEq − ácido mEq) / buffer | pH en agua destilada por tipo de malta (aprox. mediciones de Kai Troester): base 5.72 − 0.023 × °L, caramelo 5.22 − 0.00504 × °L, tostada 4.71; buffer 40–45 mEq/kg·pH. Tipo de malta deducido del nombre. Alcalinidad residual de Kolbach. Error esperado ±0.1–0.2. |
 | Ácido láctico | mEq/mL según concentración | 88 % ≈ 11.5 mEq/mL a pH 5.4 (pKa 3.86). Solo al macerado. |
+| Eficiencia real (Brewday) | eficiencia de la receta × (puntos medidos × L) / (puntos planeados × L) | Puntos = (SG − 1) × 1000. Pre-hervor: densidad y litros en caliente contra los planeados en caliente. Al fermentador: OG y litros al fermentador. |
+| Evaporación real | (L pre-hervor − L al final del hervor) / horas de hervor | Los dos volúmenes en caliente. |
 | Escalado | cantidades × (lote nuevo / lote original) | Si cambia la eficiencia, los granos se multiplican por (eficiencia original / nueva). Supone la misma utilización de lúpulo. |
 
 Los rangos BJCP 2021 vienen de [beerjson/bjcp-json](https://github.com/beerjson/bjcp-json). Los estilos de especialidad (categorías 28 a 34) no tienen rangos fijos.
@@ -73,6 +76,7 @@ src/lib/water.ts      agua, sales y pH de macerado (pruebas en water.test.ts)
 src/lib/malts.ts      catálogo de maltas: PPG, color, chequeos de la receta (pruebas en malts.test.ts)
 src/lib/hops.ts       catálogo de lúpulos: % alfa del lote, presentación, chequeos (pruebas en hops.test.ts)
 src/lib/yeasts.ts     catálogo de levaduras: nombre en receta, cantidad sugerida, avisos (pruebas en yeasts.test.ts)
+src/lib/batches.ts    Brewday: lotes, planeado vs real (pruebas en batches.test.ts)
 src/lib/syncEngine.ts sincronización entre computadoras: versiones y combinación de datos (pruebas en syncEngine.test.ts)
 src/lib/cloud.ts      conexión con Supabase (sesión por correo); apagada si no hay variables
 supabase/schema.sql   tablas, lista de correos permitidos y permisos por usuario
