@@ -1,5 +1,6 @@
 // Guarda las recetas en el navegador (localStorage). Si hay sesión iniciada, también se sincronizan con la nube.
 import type { EquipmentProfile } from './volumes';
+import type { Batch } from './batches';
 import type { HopVariety, Malt, Recipe, WaterProfile, YeastStrain } from './types';
 import { newId } from './id';
 import { writeLocal } from './localStore';
@@ -159,4 +160,20 @@ export function loadEquipment(): EquipmentProfile[] {
 
 export function saveEquipment(list: EquipmentProfile[]): void {
   writeLocal(EQUIPMENT_KEY, list);
+}
+
+// Brewday: lotes producidos.
+const BATCHES_KEY = 'ebs.batches.v1';
+
+export function loadBatches(): Batch[] {
+  try {
+    const raw = localStorage.getItem(BATCHES_KEY);
+    return raw ? (JSON.parse(raw) as Batch[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveBatches(list: Batch[]): void {
+  writeLocal(BATCHES_KEY, list);
 }
