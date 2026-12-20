@@ -71,7 +71,7 @@ describe('reparto y ratio', () => {
 
 describe('volúmenes automáticos', () => {
   it('macerado 3 L/kg y lavado hasta el pre-hervor', () => {
-    const r = sampleRecipe(); // 4.8 kg de grano, 25 L pre-hervor
+    const r = { ...sampleRecipe(), boilSizeL: 25, volumes: undefined }; // 4.8 kg de grano, 25 L pre-hervor
     const v = waterVolumes(r, defaultWater());
     expect(v.mashL).toBeCloseTo(14.4, 6);
     expect(v.spargeL).toBeCloseTo(25 + 4.8 - 14.4, 6);
@@ -137,8 +137,15 @@ describe('integración con la receta', () => {
     expect(rep.result.ca).toBe(0);
     expect(rep.mashPh).not.toBeNull();
   });
-  it('escalar mantiene la concentración de sales', () => {
+  it('escalar con el equipo calculado ajusta las sales al agua nueva', () => {
     const r = sampleRecipe();
+    r.water = { ...defaultWater(), salts: { ...NO_SALTS, gypsum: 5, cacl2: 2 }, lacticMl: 2 };
+    const big = scaleRecipe(r, 40);
+    expect(big.water!.salts.gypsum).not.toBe(10);
+    expect(computeWater(big).result.so4).toBeCloseTo(computeWater(r).result.so4, 0);
+  });
+  it('escalar mantiene la concentración de sales', () => {
+    const r = { ...sampleRecipe(), volumes: undefined };
     r.water = { ...defaultWater(), salts: { ...NO_SALTS, gypsum: 5, cacl2: 2 }, lacticMl: 2 };
     const big = scaleRecipe(r, 40);
     expect(big.water!.salts.gypsum).toBe(10);

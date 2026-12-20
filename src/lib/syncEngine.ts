@@ -11,6 +11,7 @@ export const SYNC_KEYS = [
   'ebs.hops.v1',
   'ebs.yeasts.v1',
   'ebs.prices.v1',
+  'ebs.equipment.v1',
 ] as const;
 export type SyncKey = (typeof SYNC_KEYS)[number];
 

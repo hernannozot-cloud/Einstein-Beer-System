@@ -1,6 +1,7 @@
 // Química del agua: aporte de sales, sales sugeridas para un perfil objetivo,
 // ratio sulfato/cloruro y estimación del pH de macerado. Funciones puras.
 import type { Fermentable, Ion, Recipe, SaltAdditions, WaterProfile, WaterSettings, WaterSourceType } from './types';
+import { computeVolumes } from './volumes';
 
 export type Salt = keyof SaltAdditions;
 
@@ -78,7 +79,11 @@ export function waterVolumes(r: Recipe, w: WaterSettings = r.water ?? defaultWat
   const grainKg = mashedGrainKg(r.fermentables);
   const mashL = w.mashL > 0 ? w.mashL : grainKg * DEFAULT_MASH_THICKNESS_L_KG;
   // Lo que falta para llegar al pre-hervor, sumando lo que el grano se queda.
-  const autoSparge = Math.max(0, r.boilSizeL + grainKg * GRAIN_ABSORPTION_L_KG - mashL);
+  // Con el cálculo de volúmenes activo se usan los datos del equipo (absorción del grano, fondo muerto de la tina).
+  const totalNeeded = r.volumes?.mode === 'calc'
+    ? computeVolumes(r, r.volumes).totalWaterL
+    : r.boilSizeL + grainKg * GRAIN_ABSORPTION_L_KG;
+  const autoSparge = Math.max(0, totalNeeded - mashL);
   const spargeL = w.spargeL > 0 ? w.spargeL : autoSparge;
   return { mashL, spargeL, totalL: mashL + spargeL, mashAuto: !(w.mashL > 0), spargeAuto: !(w.spargeL > 0) };
 }

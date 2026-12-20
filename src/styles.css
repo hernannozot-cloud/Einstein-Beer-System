@@ -98,3 +98,5 @@ td.warn-cell .numfield { border-color: var(--warn); color: var(--warn); }
 .cloud .link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .sidebar .hint.error, .sidebar .sync-error, .sidebar .sync-not-allowed { color: #f0a07a; }
 .sidebar .sync-synced { color: #9fcf8f; }
+.calc-value { display: block; padding: 6px 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc-value small { color: var(--muted); font-weight: normal; }

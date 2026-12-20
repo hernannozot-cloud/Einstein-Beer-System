@@ -1,0 +1,147 @@
+// Volúmenes del lote, calculados de atrás para adelante desde lo que entra al fermentador.
+// Funciones puras, sin interfaz, para poder probarlas.
+import type { Hop, Recipe } from './types';
+
+/**
+ * Datos del equipo (olla, tina de macerado, enfriador). Se miden en el equipo propio:
+ * los valores por defecto son solo un punto de partida.
+ */
+export interface EquipmentProfile {
+  /** Solo en los equipos guardados por el usuario. */
+  id?: string;
+  name: string;
+  /** Litros que se evaporan por hora de hervor. Depende de la potencia, la forma de la olla y si va tapada. */
+  evaporationLh: number;
+  /** Litros que quedan en la olla / whirlpool: trub, fondo muerto, lo que no se alcanza a sacar. */
+  kettleLossL: number;
+  /** Litros que se quedan en mangueras, bomba e intercambiador entre la olla y el fermentador. */
+  transferLossL: number;
+  /** Litros de mosto que absorbe cada kg de lúpulo en el hervor y whirlpool (pellets: hasta ~14 L/kg). */
+  hopAbsorptionLkg: number;
+  /** Cuánto ocupa de más el mosto caliente (~100 °C) respecto a frío, en %. Agua: ~4 %. */
+  coolingShrinkPct: number;
+  /** Litros que quedan bajo el falso fondo de la tina de macerado. */
+  mashTunDeadspaceL: number;
+  /** Litros de agua que se queda el grano por kg (grano molido escurrido: ~1 L/kg). */
+  grainAbsorptionLkg: number;
+}
+
+export interface VolumeSettings {
+  /** manual = el volumen pre-hervor se escribe a mano; calc = lo calcula la app con el equipo. */
+  mode: 'manual' | 'calc';
+  /** Minutos de hervor. 0 = automático: la adición de lúpulo más larga, o 60 si no hay. */
+  boilMin: number;
+  equipment: EquipmentProfile;
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Punto de partida proporcional al lote. Cada valor hay que reemplazarlo por lo medido en el equipo. */
+export function defaultEquipment(batchSizeL = 20): EquipmentProfile {
+  const b = batchSizeL > 0 ? batchSizeL : 20;
+  return {
+    name: 'Mi equipo',
+    evaporationLh: Math.max(1, r1(b * 0.12)),
+    kettleLossL: r1(b * 0.05),
+    transferLossL: r1(b * 0.02),
+    hopAbsorptionLkg: 10,
+    coolingShrinkPct: 4,
+    mashTunDeadspaceL: r1(b * 0.03),
+    grainAbsorptionLkg: 1,
+  };
+}
+
+export function defaultVolumeSettings(batchSizeL = 20): VolumeSettings {
+  return { mode: 'calc', boilMin: 0, equipment: defaultEquipment(batchSizeL) };
+}
+
+/** Aceites y extractos no dejan material sólido que absorba mosto. */
+const absorbs = (h: Hop) => h.form !== 'oil' && h.form !== 'co2extract';
+
+/** kg de lúpulo que se queda con mosto en la olla: hervor y whirlpool. */
+export function kettleHopKg(hops: Hop[]): number {
+  return hops.filter((h) => h.use !== 'dryhop' && absorbs(h)).reduce((s, h) => s + Math.max(h.amountG, 0), 0) / 1000;
+}
+
+/** kg de lúpulo en dry hop (absorbe cerveza ya en el fermentador). */
+export function dryHopKg(hops: Hop[]): number {
+  return hops.filter((h) => h.use === 'dryhop' && absorbs(h)).reduce((s, h) => s + Math.max(h.amountG, 0), 0) / 1000;
+}
+
+/** Minutos de hervor efectivos. */
+export function effectiveBoilMin(r: Recipe, v: VolumeSettings): number {
+  if (v.boilMin > 0) return v.boilMin;
+  const longest = Math.max(0, ...r.hops.filter((h) => h.use === 'boil').map((h) => h.timeMin));
+  return longest > 0 ? longest : 60;
+}
+
+export interface VolumeBreakdown {
+  /** Neto al fermentador (lo que pide la receta). */
+  fermenterL: number;
+  transferLossL: number;
+  /** Lo que sale de la olla, en frío. */
+  kettleOutL: number;
+  kettleLossL: number;
+  hopKg: number;
+  hopLossL: number;
+  /** Fin del hervor, medido en frío. */
+  postBoilColdL: number;
+  shrinkL: number;
+  /** Fin del hervor, caliente (lo que se ve en la olla al apagar el fuego). */
+  postBoilHotL: number;
+  boilMin: number;
+  evaporationL: number;
+  /** Antes del hervor, caliente: el volumen que hay que juntar en la olla. */
+  preBoilHotL: number;
+  /** El mismo volumen pre-hervor, llevado a frío (para sumar agua). */
+  preBoilColdL: number;
+  grainKg: number;
+  grainAbsorptionL: number;
+  deadspaceL: number;
+  /** Agua total (macerado + lavado), en frío. */
+  totalWaterL: number;
+  /** Lúpulo de dry hop y la cerveza que se queda en él (sale del volumen del fermentador). */
+  dryHopKg: number;
+  dryHopLossL: number;
+}
+
+const pos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
+
+/** kg de grano macerado (granos y adjuntos). */
+function mashedKg(r: Recipe): number {
+  return r.fermentables.filter((f) => f.type === 'grain' || f.type === 'adjunct').reduce((s, f) => s + f.amountKg, 0);
+}
+
+export function computeVolumes(r: Recipe, v: VolumeSettings = r.volumes ?? defaultVolumeSettings(r.batchSizeL)): VolumeBreakdown {
+  const e = v.equipment;
+  const fermenterL = pos(r.batchSizeL);
+  const transferLossL = pos(e.transferLossL);
+  const kettleOutL = fermenterL + transferLossL;
+  const kettleLossL = pos(e.kettleLossL);
+  const hopKg = kettleHopKg(r.hops);
+  const hopLossL = hopKg * pos(e.hopAbsorptionLkg);
+  const postBoilColdL = kettleOutL + kettleLossL + hopLossL;
+  const shrink = pos(e.coolingShrinkPct) / 100;
+  const postBoilHotL = postBoilColdL * (1 + shrink);
+  const boilMin = effectiveBoilMin(r, v);
+  const evaporationL = pos(e.evaporationLh) * (boilMin / 60);
+  const preBoilHotL = postBoilHotL + evaporationL;
+  const preBoilColdL = preBoilHotL / (1 + shrink);
+  const grainKg = mashedKg(r);
+  const grainAbsorptionL = grainKg * pos(e.grainAbsorptionLkg);
+  const deadspaceL = pos(e.mashTunDeadspaceL);
+  const dHopKg = dryHopKg(r.hops);
+  return {
+    fermenterL, transferLossL, kettleOutL, kettleLossL, hopKg, hopLossL, postBoilColdL,
+    shrinkL: postBoilHotL - postBoilColdL, postBoilHotL, boilMin, evaporationL, preBoilHotL, preBoilColdL,
+    grainKg, grainAbsorptionL, deadspaceL, totalWaterL: preBoilColdL + grainAbsorptionL + deadspaceL,
+    dryHopKg: dHopKg, dryHopLossL: dHopKg * pos(e.hopAbsorptionLkg),
+  };
+}
+
+/** En modo "lo calcula la app", guarda el volumen pre-hervor calculado en boilSizeL (lo usan el IBU y el agua). */
+export function applyVolumes(r: Recipe): Recipe {
+  if (r.volumes?.mode !== 'calc') return r;
+  const boilSizeL = r1(computeVolumes(r, r.volumes).preBoilHotL);
+  return boilSizeL === r.boilSizeL ? r : { ...r, boilSizeL };
+}

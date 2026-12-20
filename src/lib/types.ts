@@ -2,6 +2,7 @@
 // volúmenes en litros, maltas en kg, lúpulos en gramos, tiempos en minutos.
 import type { RecipeCostInputs } from './cost';
 import type { GrainBillSettings } from './grainBill';
+import type { VolumeSettings } from './volumes';
 
 /** grain = se macera (le afecta la eficiencia); extract/sugar = aportan el 100 %. */
 export type FermentableType = 'grain' | 'extract' | 'sugar' | 'adjunct';
@@ -160,8 +161,10 @@ export interface Recipe {
   styleId: string;
   /** Volumen que entra al fermentador, en litros. */
   batchSizeL: number;
-  /** Volumen de mosto antes de hervir, en litros. */
+  /** Volumen de mosto antes de hervir (caliente), en litros. Si `volumes.mode` es 'calc', lo calcula la app. */
   boilSizeL: number;
+  /** Equipo y pérdidas para calcular el volumen pre-hervor desde el neto al fermentador. Opcional (recetas viejas = manual). */
+  volumes?: VolumeSettings;
   /** Eficiencia de macerado en %. */
   efficiency: number;
   fermentables: Fermentable[];

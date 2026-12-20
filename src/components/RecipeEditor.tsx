@@ -15,6 +15,8 @@ import { applyGrainTarget, DEFAULT_GRAIN_BILL, effectiveTarget, pctFromKg, pctSu
 import { StylePanel } from './StylePanel';
 import { WaterPanel } from './WaterPanel';
 import { CostPanel } from './CostPanel';
+import { VolumesPanel } from './VolumesPanel';
+import { applyVolumes } from '../lib/volumes';
 
 interface Props {
   recipe: Recipe;
@@ -41,7 +43,9 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
   // En modo "por objetivo" cualquier cambio (lote, eficiencia, estilo, levadura, %) recalcula los kg.
-  const commit = (next: Recipe) => onChange(applyGrainTarget(next));
+  // Con el cálculo de volúmenes activo, cualquier cambio (lote, lúpulos, equipo) recalcula el pre-hervor.
+  const commit = (next: Recipe) => onChange(applyVolumes(applyGrainTarget(next)));
+  const boilCalc = r.volumes?.mode === 'calc';
   const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => commit({ ...r, [k]: v });
   const gb = r.grainBill ?? DEFAULT_GRAIN_BILL;
   const byTarget = gb.mode === 'target';
@@ -111,10 +115,16 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
             </select>
           </label>
           <label>Lote al fermentador (L)<NumField value={r.batchSizeL} onChange={(v) => set('batchSizeL', v)} /></label>
-          <label>Volumen pre-hervor (L)<NumField value={r.boilSizeL} onChange={(v) => set('boilSizeL', v)} /></label>
+          <label>Volumen pre-hervor (L)
+            {boilCalc
+              ? <span className="num calc-value" title="Lo calcula la sección Volúmenes del lote">{r.boilSizeL.toFixed(1)} <small>calculado</small></span>
+              : <NumField value={r.boilSizeL} onChange={(v) => set('boilSizeL', v)} />}
+          </label>
           <label>Eficiencia de macerado (%)<NumField value={r.efficiency} onChange={(v) => set('efficiency', v)} /></label>
         </div>
       </section>
+
+      <VolumesPanel recipe={r} onChange={(v) => set('volumes', v)} />
 
       <StylePanel stats={stats} style={style} />
 
