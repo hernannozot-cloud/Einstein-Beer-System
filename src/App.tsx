@@ -65,8 +65,8 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <h1 className="brand">
-          <img src="logo-light.png" alt="Einstein & Nozot · ¡Haz cerveza, carajo!" />
-          <span>Einstein Beer System</span>
+          <img src="logo-light.png" alt="Gonzalez & Nozot · Brew, God damn it!" />
+          <span>Beer Software</span>
         </h1>
         <nav className="menu">
           <button className={view === 'water' ? 'active' : ''} onClick={() => setView('water')}>
