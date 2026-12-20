@@ -209,7 +209,7 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
       <section className="card">
         <h2>Lúpulos <small>{stats.ibu.toFixed(1)} IBU</small></h2>
         <table>
-          <thead><tr><th>Nombre</th><th>g</th><th>% alfa del lote</th><th>Uso</th><th>min</th><th>Presentación</th><th>IBU</th><th /></tr></thead>
+          <thead><tr><th>Nombre</th><th>g</th><th>% alfa del lote</th><th>Uso</th><th title="Minutos que el lúpulo hierve, contados hasta el final del hervor. 60 = al arrancar un hervor de 60 min; 0 = al apagar el fuego. En whirlpool, minutos de contacto.">min antes del final</th><th>Presentación</th><th>IBU</th><th /></tr></thead>
           <tbody>
             {r.hops.map((h) => (
               <tr key={h.id}>
@@ -256,6 +256,11 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
             </p>
           ))}
         </div>
+        <p className="hint">
+          <strong>Minutos:</strong> cuánto hierve el lúpulo, contado hasta el final del hervor (no desde el inicio). 60 = lo
+          agregás al arrancar un hervor de 60 min; 15 = cuando faltan 15 min; 0 = al apagar el fuego. Si el hervor dura 90 min,
+          la adición de 60 va 30 min después de que empiece a hervir. En whirlpool son los minutos de contacto.
+        </p>
         <p className="hint">
           IBU por Tinseth con el % de alfa de cada adición. Utilización respecto a la flor: pellet T90, T45, Cryo y
           extracto CO2 ×1.10; aceite/extracto de aroma no amarga. Whirlpool se calcula con sus minutos como si fuera
