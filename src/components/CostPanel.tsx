@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { HopVariety, Malt, Recipe, YeastStrain } from '../lib/types';
-import { findYeast } from '../lib/yeasts';
+import { DRY_BRICK_G, findYeast } from '../lib/yeasts';
 import {
   computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
   type CostCategory, type CostLine, type PackageOption, type PriceBook, type RecipeCostInputs,
@@ -72,6 +72,23 @@ export function CostPanel({
   const c = computeCost(costRecipe, inputs, prices);
   const money = (v: number) => formatMoney(v, prices.currency);
 
+  /** Cambia la presentación de la cepa en el catálogo, conservando el precio por gramo si ya había uno. */
+  const setYeastBulk = (bulk: boolean) => {
+    if (!strain) return;
+    const oldG = strain.packSize || DRY_YEAST_PACK_G;
+    const newG = bulk ? DRY_BRICK_G : DRY_YEAST_PACK_G;
+    const perG = strain.pricePerPack > 0 ? strain.pricePerPack / oldG : 0;
+    const pricePerPack = Math.round(perG * newG * 100) / 100;
+    onYeastsChange(yeastCatalog.map((s) => (s.id === strain.id
+      ? { ...s, bulk: bulk || undefined, packSize: newG, pricePerPack } : s)));
+    if (pricePerPack > 0) {
+      setPrices((p) => {
+        const key = Object.keys(p.yeastPerPack).find((k) => sameName(k, r.yeast.name)) ?? r.yeast.name;
+        return { ...p, yeastPerPack: { ...p.yeastPerPack, [key]: pricePerPack } };
+      });
+    }
+  };
+
   /** Guarda el precio con la misma llave que ya existe (sin importar mayúsculas) o con el nombre tal cual. */
   const setIngredientPrice = (table: keyof PriceBook, name: string, value: number) => {
     // Si la malta o el lúpulo está en su catálogo, el precio se guarda también ahí.
@@ -81,8 +98,12 @@ export function CostPanel({
     if (table === 'hopsPerKg' && hopCatalog.some((h) => sameName(h.name, name))) {
       onHopsChange(hopCatalog.map((h) => (sameName(h.name, name) ? { ...h, pricePerKg: value } : h)));
     }
+    // Levadura en ladrillo: en el costeo se escribe el precio por gramo; se guarda como precio del ladrillo.
+    if (table === 'yeastPerPack' && y.form === 'dry' && y.bulk && sameName(r.yeast.name, name)) {
+      value = Math.round(value * (y.packSize || 500) * 100) / 100;
+    }
     if (table === 'yeastPerPack' && strain && sameName(r.yeast.name, name)) {
-      onYeastsChange(yeastCatalog.map((y) => (y.id === strain.id ? { ...y, pricePerPack: value } : y)));
+      onYeastsChange(yeastCatalog.map((s) => (s.id === strain.id ? { ...s, pricePerPack: value } : s)));
     }
     setPrices((p) => {
       const current = p[table] as Record<string, number>;
@@ -157,12 +178,21 @@ export function CostPanel({
         </tbody>
       </table>
       {y.form === 'dry' && (
-        <p className="hint">
-          {y.bulk
-            ? `Levadura seca en ladrillo de ${y.packSize || 500} g: se cobran solo los gramos usados (precio del ladrillo ÷ sus gramos).`
-            : `Levadura seca: se cuentan sobres enteros de ${y.packSize || DRY_YEAST_PACK_G} g.`}
-          {' '}Si la compras en ladrillo, cámbialo en Levaduras → Editar → Presentación.
-        </p>
+        <div className="grid">
+          <label>La levadura seca la compro en
+            <select value={y.bulk ? 'bulk' : 'pack'} disabled={!strain}
+              onChange={(e) => strain && setYeastBulk(e.target.value === 'bulk')}>
+              <option value="pack">Sobres de {y.bulk ? DRY_YEAST_PACK_G : (y.packSize || DRY_YEAST_PACK_G)} g</option>
+              <option value="bulk">Ladrillo de {y.bulk ? (y.packSize || 500) : 500} g (por gramo)</option>
+            </select>
+          </label>
+          <p className="hint">
+            {y.bulk
+              ? 'Escribe arriba el precio por gramo (precio del ladrillo ÷ sus gramos); se cobran solo los gramos usados.'
+              : 'Se cuentan sobres enteros; el precio de arriba es por sobre.'}
+            {!strain && ' Elige la levadura del catálogo en la receta para poder cambiar la presentación.'}
+          </p>
+        </div>
       )}
       {r.yeast.form === 'slurry' && (
         <p className="hint">Slurry: se cobra proporcional a los mL (precio por {r.yeast.packSize || 1000} mL; 0 si es cosecha propia).</p>

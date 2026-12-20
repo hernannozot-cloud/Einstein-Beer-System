@@ -169,7 +169,7 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
     if (y.form === 'dry' && y.bulk) {
       // Ladrillo o granel: se cobran solo los gramos usados, al precio del envase entre sus gramos.
       const packG = y.packSize && y.packSize > 0 ? y.packSize : 500;
-      priced('levadura', y.name, y.amount, 'g', price, `ladrillo de ${packG} g`, y.amount / packG);
+      priced('levadura', y.name, y.amount, 'g', price === undefined ? undefined : price / packG, 'g', y.amount);
     } else if (y.form === 'slurry') {
       const packMl = y.packSize && y.packSize > 0 ? y.packSize : 1000;
       priced('levadura', y.name, y.amount, 'mL', price, `${packMl} mL`, y.amount / packMl);
