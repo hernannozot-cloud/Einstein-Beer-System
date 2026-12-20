@@ -54,6 +54,7 @@ export function yeastToRecipe(s: YeastStrain, prev: Yeast, og: number, batchSize
     amount: 0, cellsPerUnitBillion: s.cellsPerUnitBillion || FORM_DEFAULTS[s.form].cells,
     viability: prev.viability || 100, pitchRateOverride: prev.pitchRateOverride,
     packSize: s.packSize || FORM_DEFAULTS[s.form].packSize,
+    bulk: s.form === 'dry' && s.bulk ? true : undefined,
   };
   return { ...y, amount: suggestedAmount(y, og, batchSizeL) };
 }
@@ -61,12 +62,24 @@ export function yeastToRecipe(s: YeastStrain, prev: Yeast, og: number, batchSize
 export function suggestedAmount(y: Yeast, og: number, batchSizeL: number): number {
   const need = yeastPitch(y, og, batchSizeL).unitsNeeded;
   if (!Number.isFinite(need) || need <= 0) return 0;
+  if (y.form === 'dry' && y.bulk) return Math.ceil(need);
   if (y.form === 'dry') {
     const pack = y.packSize || FORM_DEFAULTS.dry.packSize;
     return Math.max(1, Math.ceil(need / pack - 0.05)) * pack;
   }
   if (y.form === 'liquid') return Math.max(1, Math.ceil(need - 0.05));
   return Math.ceil(need / 10) * 10;
+}
+
+/** Tamaño de ladrillo por defecto al elegir esa presentación, en g. */
+export const DRY_BRICK_G = 500;
+
+/** Cómo se describe el envase: "sobre de 11.5 g", "ladrillo de 500 g", "paquete", "1000 mL". */
+export function packLabel(y: Pick<YeastStrain, 'form' | 'packSize' | 'bulk'>): string {
+  const n = (v: number) => (Math.round(v * 10) / 10).toString();
+  if (y.form === 'dry') return `${y.bulk ? 'ladrillo' : 'sobre'} de ${n(y.packSize)} g`;
+  if (y.form === 'slurry') return `${Math.round(y.packSize)} mL`;
+  return 'paquete';
 }
 
 /** Avisos de la cepa para la receta: alcohol por encima de su tolerancia. */

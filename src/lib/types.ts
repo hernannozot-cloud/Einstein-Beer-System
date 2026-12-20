@@ -129,6 +129,8 @@ export interface YeastStrain {
   cellsPerUnitBillion: number;
   /** Tamaño del paquete: g por sobre (seca), 1 (líquida) o mL que cuenta como "paquete" (slurry). */
   packSize: number;
+  /** Solo seca: true = ladrillo o granel (ej. 500 g); el costeo cobra solo los gramos usados. */
+  bulk?: boolean;
   /** Precio por paquete en tu moneda (slurry: por los mL de packSize). 0 = sin precio. */
   pricePerPack: number;
   notes: string;
@@ -152,6 +154,8 @@ export interface Yeast {
   pitchRateOverride?: number;
   /** g por sobre (seca) o mL por paquete (slurry), para el costeo. Vacío = 11.5 g / 1000 mL. */
   packSize?: number;
+  /** Seca en ladrillo o granel: se cobran solo los gramos usados, no envases enteros. */
+  bulk?: boolean;
 }
 
 /** Reposo caliente después de apagar el fuego (whirlpool / hop stand), antes de enfriar. */
