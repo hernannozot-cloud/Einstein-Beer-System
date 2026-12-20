@@ -63,7 +63,13 @@ export function CostPanel({
   const inputs = costInputsOf(r);
   const waterNames = new Set(Object.values(WATER_SALT_PRICE_NAMES).map((n) => n.toLowerCase()));
   const set = (patch: Partial<RecipeCostInputs>) => onChange({ ...inputs, ...patch });
-  const c = computeCost(r, inputs, prices);
+  // La presentación (sobre o ladrillo y su tamaño) se toma del catálogo, para que cambiarla ahí
+  // actualice el costeo de las recetas que ya usan la cepa.
+  const costRecipe = strain && strain.form === r.yeast.form
+    ? { ...r, yeast: { ...r.yeast, packSize: strain.packSize, bulk: strain.form === 'dry' && strain.bulk ? true : undefined } }
+    : r;
+  const y = costRecipe.yeast;
+  const c = computeCost(costRecipe, inputs, prices);
   const money = (v: number) => formatMoney(v, prices.currency);
 
   /** Guarda el precio con la misma llave que ya existe (sin importar mayúsculas) o con el nombre tal cual. */
@@ -150,8 +156,13 @@ export function CostPanel({
           ))}
         </tbody>
       </table>
-      {r.yeast.form === 'dry' && (
-        <p className="hint">Levadura seca: se cuentan sobres enteros de {r.yeast.packSize || DRY_YEAST_PACK_G} g.</p>
+      {y.form === 'dry' && (
+        <p className="hint">
+          {y.bulk
+            ? `Levadura seca en ladrillo de ${y.packSize || 500} g: se cobran solo los gramos usados (precio del ladrillo ÷ sus gramos).`
+            : `Levadura seca: se cuentan sobres enteros de ${y.packSize || DRY_YEAST_PACK_G} g.`}
+          {' '}Si la compras en ladrillo, cámbialo en Levaduras → Editar → Presentación.
+        </p>
       )}
       {r.yeast.form === 'slurry' && (
         <p className="hint">Slurry: se cobra proporcional a los mL (precio por {r.yeast.packSize || 1000} mL; 0 si es cosecha propia).</p>

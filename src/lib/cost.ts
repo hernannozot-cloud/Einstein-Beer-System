@@ -166,7 +166,11 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
     // El slurry se cobra proporcional a los mL (precio por "paquete" de packSize mL, 1000 si no hay).
     const y = r.yeast;
     const price = findPrice(prices.yeastPerPack, y.name);
-    if (y.form === 'slurry') {
+    if (y.form === 'dry' && y.bulk) {
+      // Ladrillo o granel: se cobran solo los gramos usados, al precio del envase entre sus gramos.
+      const packG = y.packSize && y.packSize > 0 ? y.packSize : 500;
+      priced('levadura', y.name, y.amount, 'g', price, `ladrillo de ${packG} g`, y.amount / packG);
+    } else if (y.form === 'slurry') {
       const packMl = y.packSize && y.packSize > 0 ? y.packSize : 1000;
       priced('levadura', y.name, y.amount, 'mL', price, `${packMl} mL`, y.amount / packMl);
     } else {

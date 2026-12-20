@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Flocculation, YeastForm, YeastKind, YeastStrain } from '../lib/types';
 import { missingBaseYeasts } from '../lib/storage';
 import {
-  FLOCCULATION_LABELS, FORM_DEFAULTS, midAttenuation, YEAST_CELLS_PER, YEAST_FORM_LABELS, YEAST_KIND_LABELS,
+  DRY_BRICK_G, FLOCCULATION_LABELS, FORM_DEFAULTS, packLabel, midAttenuation, YEAST_CELLS_PER, YEAST_FORM_LABELS, YEAST_KIND_LABELS,
 } from '../lib/yeasts';
 import { newId } from '../lib/id';
 import { NumField } from './NumField';
@@ -20,8 +20,6 @@ const emptyYeast = (): YeastStrain => ({
 
 const fmt = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString();
 const range = (a: number, b: number, unit: string) => (b ? `${fmt(a)}–${fmt(b)} ${unit}` : '—');
-const packLabel = (y: YeastStrain) =>
-  y.form === 'dry' ? `sobre de ${fmt(y.packSize)} g` : y.form === 'slurry' ? `${fmt(y.packSize, 0)} mL` : 'paquete';
 
 /** Sección del menú "Levaduras": cepas, atenuación, temperatura, floculación, células y precio. */
 export function YeastsPage({ yeasts, onChange }: Props) {
@@ -42,7 +40,11 @@ export function YeastsPage({ yeasts, onChange }: Props) {
 
   const set = <K extends keyof YeastStrain>(k: K, v: YeastStrain[K]) => draft && setDraft({ ...draft, [k]: v });
   const setForm2 = (f: YeastForm) =>
-    draft && setDraft({ ...draft, form: f, cellsPerUnitBillion: FORM_DEFAULTS[f].cells, packSize: FORM_DEFAULTS[f].packSize });
+    draft && setDraft({
+      ...draft, form: f, bulk: undefined, cellsPerUnitBillion: FORM_DEFAULTS[f].cells, packSize: FORM_DEFAULTS[f].packSize,
+    });
+  const setBulk = (bulk: boolean) =>
+    draft && setDraft({ ...draft, bulk: bulk || undefined, packSize: bulk ? DRY_BRICK_G : FORM_DEFAULTS.dry.packSize });
 
   const save = () => {
     if (!draft) return;
@@ -118,8 +120,16 @@ export function YeastsPage({ yeasts, onChange }: Props) {
             <label>Mil millones de células por {YEAST_CELLS_PER[draft.form]}
               <NumField value={draft.cellsPerUnitBillion} onChange={(v) => set('cellsPerUnitBillion', v)} />
             </label>
+            {draft.form === 'dry' && (
+              <label>Presentación
+                <select value={draft.bulk ? 'bulk' : 'pack'} onChange={(e) => setBulk(e.target.value === 'bulk')}>
+                  <option value="pack">Sobre (se cobra el sobre entero)</option>
+                  <option value="bulk">Ladrillo / granel (se cobran los gramos usados)</option>
+                </select>
+              </label>
+            )}
             {draft.form !== 'liquid' && (
-              <label>{draft.form === 'dry' ? 'Gramos por sobre' : 'mL que cuentan como un paquete (para el precio)'}
+              <label>{draft.form === 'dry' ? `Gramos por ${draft.bulk ? 'ladrillo' : 'sobre'}` : 'mL que cuentan como un paquete (para el precio)'}
                 <NumField value={draft.packSize} onChange={(v) => set('packSize', v)} />
               </label>
             )}

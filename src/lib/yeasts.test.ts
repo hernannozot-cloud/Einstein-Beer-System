@@ -46,6 +46,13 @@ describe('levadura en la receta', () => {
     expect(slurry.amount % 10).toBe(0);
     expect(slurry.amount).toBeGreaterThan(100);
   });
+  it('ladrillo: cantidad sugerida en gramos, no en sobres enteros', () => {
+    const brick = { ...byId('base-fermentis-us-05'), packSize: 500, bulk: true };
+    const y = yeastToRecipe(brick, prev, 1.05, 20);
+    expect(y.bulk).toBe(true);
+    expect(Number.isInteger(y.amount)).toBe(true);
+    expect(y.amount % 11.5).not.toBe(0);
+  });
   it('avisa si el ABV pasa la tolerancia', () => {
     expect(yeastWarnings(byId('base-wyeast-1968'), 10)).toHaveLength(1);
     expect(yeastWarnings(byId('base-wyeast-1968'), 5)).toHaveLength(0);
@@ -64,6 +71,10 @@ describe('costeo de levadura', () => {
     expect(run({ form: 'dry', amount: 20, packSize: 10 })).toBe(200);
     expect(run({ form: 'dry', amount: 20, packSize: 11.5 })).toBe(200);
     expect(run({ form: 'dry', amount: 10, packSize: 10 })).toBe(100);
+  });
+  it('ladrillo de 500 g: solo los gramos usados', () => {
+    expect(run({ form: 'dry', amount: 11.5, packSize: 500, bulk: true })).toBeCloseTo(2.3, 6);
+    expect(run({ form: 'dry', amount: 25, packSize: 500, bulk: true })).toBeCloseTo(5, 6);
   });
   it('slurry proporcional a los mL', () => {
     expect(run({ form: 'slurry', amount: 500, packSize: 1000 })).toBe(50);
