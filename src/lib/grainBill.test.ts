@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { abv, computeRecipe, finalGravity, originalGravity } from './calc';
 import { applyGrainTarget, kgForTarget, ogForAbv, pctFromKg, targetOg } from './grainBill';
 import { sampleRecipe } from './storage';
+import { midAttenuation, yeastToRecipe } from './yeasts';
+import { defaultYeasts } from '../data/yeasts';
 import type { Fermentable, Recipe } from './types';
 
 const f = (pct: number, ppg = 37, type: Fermentable['type'] = 'grain'): Fermentable => ({
@@ -78,5 +80,20 @@ describe('molienda por objetivo', () => {
   it('pctFromKg siempre suma 100 aunque el redondeo no cuadre', () => {
     const fs = pctFromKg([{ ...f(0), amountKg: 4.14 }, { ...f(0), amountKg: 0.3 }, { ...f(0), amountKg: 0.3 }]);
     expect(fs.reduce((s, x) => s + x.pct!, 0)).toBeCloseTo(100, 6);
+  });
+
+  it('con una cepa del catálogo usa su atenuación: más atenuación = menos malta para el mismo ABV', () => {
+    const strains = [...defaultYeasts()].sort((a, b) => midAttenuation(a) - midAttenuation(b));
+    const low = strains[0], high = strains[strains.length - 1];
+    const gb = { mode: 'target' as const, targetType: 'abv' as const, targetValue: 6 };
+    const withYeast = (s: typeof low) => {
+      const r0 = targetRecipe({ grainBill: gb });
+      return applyGrainTarget({ ...r0, yeast: yeastToRecipe(s, r0.yeast, 1.05, r0.batchSizeL) });
+    };
+    const a = withYeast(low), b = withYeast(high);
+    expect(a.yeast.attenuation).toBe(midAttenuation(low));
+    expect(computeRecipe(a).abv).toBeCloseTo(6, 1);
+    expect(computeRecipe(b).abv).toBeCloseTo(6, 1);
+    expect(computeRecipe(b).totalGrainKg).toBeLessThan(computeRecipe(a).totalGrainKg);
   });
 });

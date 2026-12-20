@@ -74,7 +74,12 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYea
   const strain = findYeast(r.yeast, yeastCatalog);
   const pickYeast = (id: string) => {
     const s = yeastCatalog.find((y) => y.id === id);
-    if (s) set('yeast', yeastToRecipe(s, r.yeast, stats.og, r.batchSizeL));
+    if (!s) return;
+    // En modo por objetivo con ABV, la atenuación de la cepa cambia la OG (y los kg de malta):
+    // la cantidad de levadura se calcula con la OG que resulta después de recalcular la molienda.
+    const next = applyGrainTarget({ ...r, yeast: yeastToRecipe(s, r.yeast, stats.og, r.batchSizeL) });
+    const og = computeRecipe(next).og;
+    onChange({ ...next, yeast: { ...next.yeast, amount: suggestedAmount(next.yeast, og, r.batchSizeL) } });
   };
   // Al cambiar de formato cambian la unidad y las células por unidad.
   const setYeastForm = (form: YeastForm) => {
