@@ -96,8 +96,8 @@ describe('receta completa y BJCP', () => {
 });
 
 describe('escalado', () => {
-  it('escalar de 20 a 40 L conserva OG, IBU y SRM', () => {
-    const r = sampleRecipe();
+  it('escalar de 20 a 40 L conserva OG, IBU y SRM (pre-hervor a mano: se escala igual)', () => {
+    const r = { ...sampleRecipe(), volumes: undefined };
     const a = computeRecipe(r);
     const b = computeRecipe(scaleRecipe(r, 40));
     expect(b.og).toBeCloseTo(a.og, 3);

@@ -11,6 +11,7 @@ Sistema de gestión de recetas de cerveza que corre en el navegador. Versión 0.
 - Maltas y fermentables, lúpulos y levadura, con un catálogo inicial de valores típicos editables.
 - Cálculos: **OG**, **FG**, **ABV**, **IBU (Tinseth)**, **color SRM (Morey)** y EBC, BU:GU, y **tasa de inoculación de levadura**.
 - **Kilos de malta por objetivo**: eliges las maltas y el % de cada una en la molienda, fijas un % de alcohol o una OG (o lo dejas vacío y usa el punto medio del estilo BJCP) y la app calcula los kg con el lote, la eficiencia y el PPG. También se pueden cargar los kg a mano.
+- **Volúmenes del lote por equipo**: partes de los litros netos al fermentador y la app suma, de atrás para adelante, pérdidas en mangueras e intercambiador, trub de olla/whirlpool, mosto que absorbe el lúpulo (L/kg), contracción al enfriar (%) y evaporación (L/h × minutos de hervor) para darte el **volumen pre-hervor** y el **agua total** (con absorción del grano y fondo muerto de la tina). Los datos de cada equipo se guardan con nombre y se reutilizan entre recetas. Avisa cuánta cerveza se queda en el dry hop.
 - **Escalado** a otro tamaño de lote y/o a otra eficiencia.
 - Comparación contra los rangos de los **110 estilos de la guía BJCP 2021**.
 - **Perfil de agua** (menú): alta de tus análisis de agua con nombre, fuente (red municipal, lluvia, manantial, pozo), pH, cationes y aniones en mg/L, con chequeo de balance iónico.

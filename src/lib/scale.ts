@@ -1,5 +1,7 @@
 import type { Recipe } from './types';
 import { newId } from './id';
+import { applyVolumes } from './volumes';
+import { waterVolumes } from './water';
 
 /**
  * Escala una receta a un nuevo tamaño de lote (y opcionalmente a otra eficiencia).
@@ -13,7 +15,7 @@ export function scaleRecipe(recipe: Recipe, newBatchSizeL: number, newEfficiency
   const factor = newBatchSizeL / recipe.batchSizeL;
   const effFactor = newEfficiency > 0 ? recipe.efficiency / newEfficiency : 1;
   const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
-  return {
+  const scaled: Recipe = applyVolumes({
     ...recipe,
     id: newId(),
     name: `${recipe.name} (${round(newBatchSizeL, 1)} L)`,
@@ -38,5 +40,22 @@ export function scaleRecipe(recipe: Recipe, newBatchSizeL: number, newEfficiency
       lacticMl: round(recipe.water.lacticMl * factor, 1),
     },
     updatedAt: new Date().toISOString(),
+  });
+  // Con el cálculo de volúmenes activo, el pre-hervor sale del equipo (las pérdidas no crecen con el lote),
+  // así que el agua total no cambia en la misma proporción: las sales se ajustan al agua nueva.
+  if (recipe.volumes?.mode !== 'calc' || !recipe.water || !scaled.water) return scaled;
+  const before = waterVolumes(recipe).totalL;
+  const after = waterVolumes(scaled).totalL;
+  if (before <= 0 || after <= 0) return scaled;
+  const k = after / before;
+  return {
+    ...scaled,
+    water: {
+      ...scaled.water,
+      salts: Object.fromEntries(
+        Object.entries(recipe.water.salts).map(([s, g]) => [s, round(g * k, 2)]),
+      ) as unknown as typeof recipe.water.salts,
+      lacticMl: round(recipe.water.lacticMl * k, 1),
+    },
   };
 }

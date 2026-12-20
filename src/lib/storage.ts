@@ -1,8 +1,10 @@
 // Guarda las recetas en el navegador (localStorage). Si hay sesión iniciada, también se sincronizan con la nube.
+import type { EquipmentProfile } from './volumes';
 import type { HopVariety, Malt, Recipe, WaterProfile, YeastStrain } from './types';
 import { newId } from './id';
 import { writeLocal } from './localStore';
 import { defaultWater } from './water';
+import { applyVolumes, defaultVolumeSettings } from './volumes';
 import { defaultMalts } from '../data/malts';
 import { defaultHops } from '../data/hops';
 import { defaultYeasts } from '../data/yeasts';
@@ -24,7 +26,7 @@ export function saveRecipes(recipes: Recipe[]): void {
 
 /** Receta de ejemplo: American Pale Ale de 20 L. */
 export function sampleRecipe(): Recipe {
-  return {
+  return applyVolumes({
     id: newId(),
     name: 'American Pale Ale de ejemplo',
     styleId: '18B',
@@ -51,8 +53,9 @@ export function sampleRecipe(): Recipe {
     },
     notes: '',
     updatedAt: new Date().toISOString(),
+    volumes: defaultVolumeSettings(20),
     sample: true,
-  };
+  });
 }
 
 export function blankRecipe(): Recipe {
@@ -140,4 +143,20 @@ export function missingBaseYeasts(current: YeastStrain[]): YeastStrain[] {
 
 export function saveYeasts(yeasts: YeastStrain[]): void {
   writeLocal(YEASTS_KEY, yeasts);
+}
+
+// Equipos guardados por el usuario (olla, tina, enfriador) para el cálculo de volúmenes.
+const EQUIPMENT_KEY = 'ebs.equipment.v1';
+
+export function loadEquipment(): EquipmentProfile[] {
+  try {
+    const raw = localStorage.getItem(EQUIPMENT_KEY);
+    return raw ? (JSON.parse(raw) as EquipmentProfile[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveEquipment(list: EquipmentProfile[]): void {
+  writeLocal(EQUIPMENT_KEY, list);
 }
