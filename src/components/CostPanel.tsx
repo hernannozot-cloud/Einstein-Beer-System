@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { HopVariety, Malt, Recipe } from '../lib/types';
+import type { HopVariety, Malt, Recipe, YeastStrain } from '../lib/types';
+import { findYeast } from '../lib/yeasts';
 import {
   computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
   type CostCategory, type CostLine, type PackageOption, type PriceBook, type RecipeCostInputs,
@@ -15,6 +16,9 @@ interface Props {
   hopCatalog: HopVariety[];
   onMaltsChange: (m: Malt[]) => void;
   onHopsChange: (h: HopVariety[]) => void;
+  /** Catálogo de Levaduras: el precio por paquete de la cepa de la receta manda sobre la lista. */
+  yeastCatalog: YeastStrain[];
+  onYeastsChange: (y: YeastStrain[]) => void;
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -43,10 +47,18 @@ const PRICE_TABLE: Partial<Record<CostCategory, keyof PriceBook>> = {
   malta: 'fermentablesPerKg', lupulo: 'hopsPerKg', levadura: 'yeastPerPack', sales: 'saltsPerKg',
 };
 
-export function CostPanel({ recipe: r, onChange, malts, hopCatalog, onMaltsChange, onHopsChange }: Props) {
+export function CostPanel({
+  recipe: r, onChange, malts, hopCatalog, onMaltsChange, onHopsChange, yeastCatalog, onYeastsChange,
+}: Props) {
   const [storedPrices, setPrices] = useState<PriceBook>(loadPriceBook);
   useEffect(() => savePriceBook(storedPrices), [storedPrices]);
-  const prices = useMemo(() => withCatalogPrices(storedPrices, malts, hopCatalog), [storedPrices, malts, hopCatalog]);
+  const strain = findYeast(r.yeast, yeastCatalog);
+  const prices = useMemo(() => {
+    const p = withCatalogPrices(storedPrices, malts, hopCatalog);
+    if (!strain || strain.pricePerPack <= 0 || !r.yeast.name.trim()) return p;
+    const key = Object.keys(p.yeastPerPack).find((k) => sameName(k, r.yeast.name)) ?? r.yeast.name;
+    return { ...p, yeastPerPack: { ...p.yeastPerPack, [key]: strain.pricePerPack } };
+  }, [storedPrices, malts, hopCatalog, strain, r.yeast.name]);
 
   const inputs = costInputsOf(r);
   const waterNames = new Set(Object.values(WATER_SALT_PRICE_NAMES).map((n) => n.toLowerCase()));
@@ -62,6 +74,9 @@ export function CostPanel({ recipe: r, onChange, malts, hopCatalog, onMaltsChang
     }
     if (table === 'hopsPerKg' && hopCatalog.some((h) => sameName(h.name, name))) {
       onHopsChange(hopCatalog.map((h) => (sameName(h.name, name) ? { ...h, pricePerKg: value } : h)));
+    }
+    if (table === 'yeastPerPack' && strain && sameName(r.yeast.name, name)) {
+      onYeastsChange(yeastCatalog.map((y) => (y.id === strain.id ? { ...y, pricePerPack: value } : y)));
     }
     setPrices((p) => {
       const current = p[table] as Record<string, number>;
@@ -136,7 +151,10 @@ export function CostPanel({ recipe: r, onChange, malts, hopCatalog, onMaltsChang
         </tbody>
       </table>
       {r.yeast.form === 'dry' && (
-        <p className="hint">Levadura seca: se cuentan sobres enteros de {DRY_YEAST_PACK_G} g.</p>
+        <p className="hint">Levadura seca: se cuentan sobres enteros de {r.yeast.packSize || DRY_YEAST_PACK_G} g.</p>
+      )}
+      {r.yeast.form === 'slurry' && (
+        <p className="hint">Slurry: se cobra proporcional a los mL (precio por {r.yeast.packSize || 1000} mL; 0 si es cosecha propia).</p>
       )}
 
       <h3>Sales para el agua</h3>

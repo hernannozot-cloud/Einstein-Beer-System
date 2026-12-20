@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import type { Fermentable, FermentableType, Hop, HopForm, HopUse, HopVariety, Malt, Recipe, Yeast } from '../lib/types';
+import type { Fermentable, FermentableType, Hop, HopForm, HopUse, HopVariety, Malt, Recipe, Yeast, YeastForm, YeastKind, YeastStrain } from '../lib/types';
 import { computeRecipe, hopIbu, srmToHex } from '../lib/calc';
 import { BJCP_STYLES, findStyle } from '../lib/styles';
 import { scaleRecipe } from '../lib/scale';
-import { YEASTS } from '../data/ingredients';
+import {
+  findYeast, FLOCCULATION_LABELS, FORM_DEFAULTS, suggestedAmount, YEAST_CELLS_PER, YEAST_FORM_LABELS, YEAST_KIND_LABELS,
+  YEAST_UNIT, yeastLabel, yeastToRecipe, yeastWarnings,
+} from '../lib/yeasts';
 import { alphaOutOfRange, checkHops, findHop, HOP_FORM_LABELS, hopToRecipe } from '../lib/hops';
 import { MaltPicker } from './MaltPicker';
 import { checkMalts, findMalt, MIN_DIASTATIC_LINTNER, maltToFermentable } from '../lib/malts';
@@ -18,6 +21,9 @@ interface Props {
   malts: Malt[];
   /** Catálogo de lúpulos del usuario (sección Lúpulos). */
   hopCatalog: HopVariety[];
+  /** Catálogo de levaduras del usuario (sección Levaduras). */
+  yeastCatalog: YeastStrain[];
+  onYeastsChange: (y: YeastStrain[]) => void;
   onMaltsChange: (m: Malt[]) => void;
   onHopsChange: (h: HopVariety[]) => void;
   onChange: (r: Recipe) => void;
@@ -30,7 +36,7 @@ const FERM_TYPES: Record<FermentableType, string> = {
 };
 const HOP_USES: Record<HopUse, string> = { boil: 'Hervor', whirlpool: 'Whirlpool', dryhop: 'Dry hop' };
 
-export function RecipeEditor({ recipe: r, malts, hopCatalog, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
+export function RecipeEditor({ recipe: r, malts, hopCatalog, yeastCatalog, onYeastsChange, onMaltsChange, onHopsChange, onChange, onCreate, onDelete }: Props) {
   const stats = computeRecipe(r);
   const style = findStyle(r.styleId);
   const set = <K extends keyof Recipe>(k: K, v: Recipe[K]) => onChange({ ...r, [k]: v });
@@ -51,16 +57,23 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onMaltsChange, onHo
     if (v) set('hops', [...r.hops, hopToRecipe(v)]);
   };
   const hopCheck = checkHops(r.hops, hopCatalog);
-  const pickYeast = (name: string) => {
-    const t = YEASTS.find((y) => y.name === name);
-    if (t) setYeast({ ...t, amount: t.form === 'dry' ? 11.5 : 1 });
+  const strain = findYeast(r.yeast, yeastCatalog);
+  const pickYeast = (id: string) => {
+    const s = yeastCatalog.find((y) => y.id === id);
+    if (s) set('yeast', yeastToRecipe(s, r.yeast, stats.og, r.batchSizeL));
   };
+  // Al cambiar de formato cambian la unidad y las células por unidad.
+  const setYeastForm = (form: YeastForm) => {
+    const y = { ...r.yeast, form, cellsPerUnitBillion: FORM_DEFAULTS[form].cells, packSize: FORM_DEFAULTS[form].packSize };
+    setYeast({ ...y, amount: suggestedAmount(y, stats.og, r.batchSizeL) });
+  };
+  const yeastLabs = [...new Set(yeastCatalog.map((y) => y.lab))].sort();
 
   const [scaleTo, setScaleTo] = useState(r.batchSizeL);
   const [scaleEff, setScaleEff] = useState(r.efficiency);
 
   const pitchOk = stats.pitch.cellsPitchedB >= stats.pitch.cellsNeededB * 0.9;
-  const unitLabel = r.yeast.form === 'dry' ? 'g' : 'sobres';
+  const unitLabel = YEAST_UNIT[r.yeast.form] ?? 'g';
 
   return (
     <div className="editor">
@@ -179,24 +192,34 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onMaltsChange, onHo
         <h2>Levadura</h2>
         <div className="grid">
           <label>Cepa
-            <select value={YEASTS.some((y) => y.name === r.yeast.name) ? r.yeast.name : ''} onChange={(e) => pickYeast(e.target.value)}>
-              <option value="">{r.yeast.name || 'Elegir…'}</option>
-              {YEASTS.map((y) => <option key={y.name} value={y.name}>{y.name}</option>)}
+            <select value={strain?.id ?? ''} onChange={(e) => pickYeast(e.target.value)}>
+              <option value="">{r.yeast.name || 'Elegir del catálogo…'}</option>
+              {yeastLabs.map((lab) => (
+                <optgroup key={lab} label={lab || 'Sin laboratorio'}>
+                  {yeastCatalog.filter((y) => y.lab === lab)
+                    .sort((a, b) => (a.code || a.name).localeCompare(b.code || b.name))
+                    .map((y) => (
+                      <option key={y.id} value={y.id}>
+                        {yeastLabel(y)} · {YEAST_FORM_LABELS[y.form].toLowerCase()} · {y.attenuationMin}–{y.attenuationMax} %
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
             </select>
           </label>
           <label>Tipo
-            <select value={r.yeast.kind} onChange={(e) => setYeast({ kind: e.target.value as Yeast['kind'] })}>
-              <option value="ale">Ale</option><option value="lager">Lager</option>
+            <select value={r.yeast.kind} onChange={(e) => setYeast({ kind: e.target.value as YeastKind })}>
+              {Object.entries(YEAST_KIND_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           <label>Formato
-            <select value={r.yeast.form} onChange={(e) => setYeast({ form: e.target.value as Yeast['form'] })}>
-              <option value="dry">Seca</option><option value="liquid">Líquida</option>
+            <select value={r.yeast.form} onChange={(e) => setYeastForm(e.target.value as YeastForm)}>
+              {Object.entries(YEAST_FORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           <label>Atenuación (%)<NumField value={r.yeast.attenuation} onChange={(v) => setYeast({ attenuation: v })} /></label>
           <label>Cantidad ({unitLabel})<NumField value={r.yeast.amount} onChange={(v) => setYeast({ amount: v })} /></label>
-          <label>Mil millones de células por {r.yeast.form === 'dry' ? 'gramo' : 'sobre'}
+          <label>Mil millones de células por {YEAST_CELLS_PER[r.yeast.form] ?? 'gramo'}
             <NumField value={r.yeast.cellsPerUnitBillion} onChange={(v) => setYeast({ cellsPerUnitBillion: v })} />
           </label>
           <label>Viabilidad (%)<NumField value={r.yeast.viability} onChange={(v) => setYeast({ viability: v })} /></label>
@@ -211,6 +234,14 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onMaltsChange, onHo
           {' '}Para llegar a la tasa harían falta {stats.pitch.unitsNeeded.toFixed(1)} {unitLabel}
           {pitchOk ? '.' : ': sube la cantidad o haz un starter.'}
         </p>
+        {strain && (
+          <p className="hint">
+            {yeastLabel(strain)} ({strain.lab}): atenuación {strain.attenuationMin}–{strain.attenuationMax} %,
+            {' '}fermenta entre {strain.tempMinC} y {strain.tempMaxC} °C, floculación {FLOCCULATION_LABELS[strain.flocculation].toLowerCase()},
+            {' '}tolera ~{strain.alcoholTolerancePct} % ABV. Datos aproximados del catálogo.
+          </p>
+        )}
+        {yeastWarnings(strain, stats.abv).map((w) => <p key={w} className="warn-text">{w}</p>)}
       </section>
 
       <WaterPanel recipe={r} onChange={(w) => set('water', w)} />
@@ -228,7 +259,8 @@ export function RecipeEditor({ recipe: r, malts, hopCatalog, onMaltsChange, onHo
       </section>
 
       <CostPanel recipe={r} onChange={(c) => set('cost', c)}
-        malts={malts} hopCatalog={hopCatalog} onMaltsChange={onMaltsChange} onHopsChange={onHopsChange} />
+        malts={malts} hopCatalog={hopCatalog} onMaltsChange={onMaltsChange} onHopsChange={onHopsChange}
+        yeastCatalog={yeastCatalog} onYeastsChange={onYeastsChange} />
 
       <section className="card">
         <h2>Notas</h2>
