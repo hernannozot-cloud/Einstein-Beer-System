@@ -6,6 +6,7 @@ import {
 import { loadEquipment, saveEquipment } from '../lib/storage';
 import { newId } from '../lib/id';
 import { NumField } from './NumField';
+import { checkBrewhouse, DEFAULT_GRAIN_DISPLACEMENT_L_KG, DEFAULT_KETTLE_HEADSPACE_PCT } from '../lib/brewhouse';
 
 interface Props {
   recipe: Recipe;
@@ -25,6 +26,14 @@ const FIELDS: [NumKey, string, string][] = [
   ['grainAbsorptionLkg', 'Absorción del grano (L por kg)', 'Agua que se queda en el bagazo. Típico: ~1 L/kg.'],
 ];
 
+const BREWHOUSE_FIELDS: [NumKey, string, string, number][] = [
+  ['hltCapacityL', 'Capacidad del HLT (L)', 'Tanque de agua caliente. Se llena dos veces: agua de macerado y después agua de lavado.', 0],
+  ['mashTunCapacityL', 'Capacidad del macerador (L)', 'Tiene que entrar el agua de macerado más el volumen del grano.', 0],
+  ['kettleCapacityL', 'Capacidad de la olla de hervor / whirlpool (L)', 'Tiene que entrar el pre-hervor caliente dejando espacio libre.', 0],
+  ['kettleHeadspacePct', 'Espacio libre en la olla (%)', 'Lo que dejas vacío para que no se derrame al romper el hervor. Típico 10 a 20 %.', DEFAULT_KETTLE_HEADSPACE_PCT],
+  ['grainDisplacementLkg', 'Volumen del grano en el macerado (L por kg)', 'Cuánto sube el nivel por cada kg de grano, además del agua. Típico ~0.67 L/kg.', DEFAULT_GRAIN_DISPLACEMENT_L_KG],
+];
+
 /** Sección "Volúmenes del lote": del neto al fermentador hacia atrás, con los datos del equipo. */
 export function VolumesPanel({ recipe: r, onChange }: Props) {
   const v = r.volumes ?? { ...defaultVolumeSettings(r.batchSizeL), mode: 'manual' as const };
@@ -37,7 +46,7 @@ export function VolumesPanel({ recipe: r, onChange }: Props) {
   const [saved, setSaved] = useState<EquipmentProfile[]>(loadEquipment);
   const persist = (list: EquipmentProfile[]) => { setSaved(list); saveEquipment(list); };
   const current = saved.find((x) => x.id === e.id);
-  const changed = current && FIELDS.some(([k]) => current[k] !== e[k]);
+  const changed = current && [...FIELDS, ...BREWHOUSE_FIELDS].some(([k]) => (current[k] ?? 0) !== (e[k] ?? 0)) || (current && current.name !== e.name);
   const saveEquipmentProfile = () => {
     const name = e.name.trim() || 'Mi equipo';
     if (current) {
@@ -58,6 +67,7 @@ export function VolumesPanel({ recipe: r, onChange }: Props) {
   };
 
   const autoBoil = effectiveBoilMin(r, { ...v, boilMin: 0 });
+  const bh = checkBrewhouse({ ...r, volumes: v });
 
   const rows: [string, number | null, number, string?][] = [
     ['Neto al fermentador', null, b.fermenterL],
@@ -112,16 +122,27 @@ export function VolumesPanel({ recipe: r, onChange }: Props) {
                 <input value={e.name} onChange={(ev) => setEq({ name: ev.target.value })} />
               </label>
               {FIELDS.map(([k, label, help]) => (
-                <label key={k} title={help}>{label}<NumField value={e[k]} onChange={(n) => setEq({ [k]: n })} /></label>
+                <label key={k} title={help}>{label}<NumField value={e[k] ?? 0} onChange={(n) => setEq({ [k]: n })} /></label>
               ))}
             </div>
-            <div className="row actions">
-              <button onClick={saveEquipmentProfile}>
-                {current ? (changed ? `Guardar cambios en "${current.name}"` : `"${current.name}" guardado`) : 'Guardar como equipo'}
-              </button>
-              {current && <button className="danger" onClick={removeEquipment}>Borrar equipo</button>}
+          </fieldset>
+
+          <fieldset className="ions">
+            <legend>Brewhouse <small>capacidad total de cada tanque; vacío = no se revisa</small></legend>
+            <div className="grid">
+              {BREWHOUSE_FIELDS.map(([k, label, help, def]) => (
+                <label key={k} title={help}>{label}
+                  <NumField value={e[k] ?? def} onChange={(n) => setEq({ [k]: n })} />
+                </label>
+              ))}
             </div>
           </fieldset>
+          <div className="row actions">
+            <button onClick={saveEquipmentProfile}>
+              {current ? (changed ? `Guardar cambios en "${current.name}"` : `"${current.name}" guardado`) : 'Guardar como equipo'}
+            </button>
+            {current && <button className="danger" onClick={removeEquipment}>Borrar equipo</button>}
+          </div>
 
           <h3>De atrás para adelante</h3>
           <table>
@@ -142,6 +163,24 @@ export function VolumesPanel({ recipe: r, onChange }: Props) {
             netos en el fermentador. Agua total aproximada: <strong>{L(b.totalWaterL)} L</strong>
             {' '}(pre-hervor en frío {L(b.preBoilColdL)} + grano {L(b.grainAbsorptionL)} + fondo de la tina {L(b.deadspaceL)}).
           </p>
+          {bh.configured && (
+            <>
+              <h3>¿Entra en el brewhouse?</h3>
+              {bh.checks.map((c) => (
+                <p key={c.label} className={c.ok ? 'ok-text' : 'warn-text'}>
+                  {c.ok ? '✓' : '✗'} {c.label}: necesitas {L(c.needL)} L, caben {L(c.usableL)} L
+                  {c.ok ? '' : ` (te faltan ${L(c.needL - c.usableL)} L)`}. <small>{c.detail}.</small>
+                </p>
+              ))}
+              {bh.maxBatchByKettleL !== null && (
+                <p className={bh.maxBatchByKettleL >= b.fermenterL ? 'hint' : 'warn-text'}>
+                  Con esta olla, este equipo y estos lúpulos, el lote máximo es de ~<strong>{L(bh.maxBatchByKettleL)} L</strong> netos al fermentador.
+                  {bh.maxBatchByKettleL < b.fermenterL && ' Baja el lote, hierve menos tiempo, reduce la evaporación o haz el hervor en dos tandas.'}
+                </p>
+              )}
+              <p className="hint">El agua de macerado sale de "Agua y sales" (automática: 3 L por kg de grano); si la cambias ahí, se revisa de nuevo.</p>
+            </>
+          )}
           {b.dryHopKg > 0 && (
             <p className="hint">
               El dry hop ({b.dryHopKg.toFixed(2)} kg) se queda con ~{L(b.dryHopLossL)} L de cerveza dentro del fermentador:

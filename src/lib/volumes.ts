@@ -24,6 +24,17 @@ export interface EquipmentProfile {
   mashTunDeadspaceL: number;
   /** Litros de agua que se queda el grano por kg (grano molido escurrido: ~1 L/kg). */
   grainAbsorptionLkg: number;
+  // Brewhouse (opcionales: los equipos guardados antes no los tienen). 0 o vacío = no se revisa.
+  /** Capacidad total del tanque de agua caliente (HLT), en L. */
+  hltCapacityL?: number;
+  /** Capacidad total del macerador, en L. */
+  mashTunCapacityL?: number;
+  /** Capacidad total de la olla de hervor / whirlpool, en L. */
+  kettleCapacityL?: number;
+  /** % de la olla que se deja libre para que no se derrame al hervir. */
+  kettleHeadspacePct?: number;
+  /** Litros que ocupa cada kg de grano dentro del macerado (además del agua). Típico ~0.67 L/kg. */
+  grainDisplacementLkg?: number;
 }
 
 export interface VolumeSettings {
@@ -48,6 +59,11 @@ export function defaultEquipment(batchSizeL = 20): EquipmentProfile {
     coolingShrinkPct: 4,
     mashTunDeadspaceL: r1(b * 0.03),
     grainAbsorptionLkg: 1,
+    hltCapacityL: 0,
+    mashTunCapacityL: 0,
+    kettleCapacityL: 0,
+    kettleHeadspacePct: 10,
+    grainDisplacementLkg: 0.67,
   };
 }
 
