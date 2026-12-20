@@ -48,6 +48,20 @@ export interface PriceBook {
   packages: PackageOption[];
 }
 
+/** Una fila del plan de envasado: formato y cuántas piezas se llenan. */
+export interface PackageFill {
+  packageId: string;
+  count: number;
+}
+
+/** Plan de envasado de la receta. Las recetas viejas (sin `fills`) llenan todo lo disponible con `packageId`. */
+export function fillsOf(inputs: RecipeCostInputs, availableL: number, packages: PackageOption[]): PackageFill[] {
+  if (inputs.fills) return inputs.fills;
+  const pkg = packages.find((p) => p.id === inputs.packageId);
+  if (!pkg || pkg.volumeMl <= 0) return [];
+  return [{ packageId: pkg.id, count: Math.floor((availableL * 1000) / pkg.volumeMl + 1e-9) }];
+}
+
 export interface SaltUse {
   name: string;
   amountG: number;
@@ -65,7 +79,10 @@ export interface RecipeCostInputs {
   gasKg: number;
   /** Pérdidas entre fermentador y envase (trub, levadura, purgas), en %. */
   packagingLossPct: number;
+  /** Envase único de versiones viejas: si no hay `fills`, todo el lote se llena con este. */
   packageId: string;
+  /** Cuántos envases de cada formato se llenan (barriles, botellas, growlers). Sin esto = todo en `packageId`. */
+  fills?: PackageFill[];
   /** Sales extra cargadas a mano. Las de "Agua y sales" se suman solas (ver waterSaltUses). */
   salts: SaltUse[];
   /** Otros gastos del lote: clarificantes, CO₂, sanitizante… */
@@ -117,15 +134,36 @@ export interface CostLine {
   priceField?: 'lacticAcidPerL';
 }
 
+/** Resultado por formato de envase. */
+export interface FormatCost {
+  package: PackageOption;
+  count: number;
+  liters: number;
+  /** Envase + tapa + etiqueta de todas las piezas de este formato. */
+  packagingCost: number;
+  /** Cerveza (costo sin envasado, por litro envasado) + envase, tapa y etiqueta de una pieza. */
+  perUnit: number;
+  /** perUnit entre los litros de una pieza. */
+  perLiter: number;
+}
+
 export interface CostBreakdown {
   lines: CostLine[];
   byCategory: Record<CostCategory, number>;
   total: number;
+  /** Litros que quedan para envasar después de las pérdidas. */
+  availableL: number;
+  /** Litros que caben en los envases del plan. */
   packagedL: number;
-  package: PackageOption | undefined;
+  /** availableL − packagedL: positivo = cerveza sin envase; negativo = el plan pide más de lo que hay. */
+  unassignedL: number;
+  formats: FormatCost[];
+  /** Total de piezas llenadas, de todos los formatos. */
   units: number;
+  /** Total entre litros envasados (o entre los disponibles si aún no hay plan). */
   perLiter: number;
-  perUnit: number;
+  /** Costo de la cerveza sin envases, por litro envasado. */
+  liquidPerLiter: number;
   missingPrices: string[];
 }
 
@@ -197,17 +235,28 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
   utility('Agua', inputs.waterL, 'L', prices.waterPerM3, 'm³', inputs.waterL / 1000);
   utility('Gas', inputs.gasKg, 'kg', prices.gasPerKg, 'kg', inputs.gasKg);
 
-  const pkg = prices.packages.find((p) => p.id === inputs.packageId);
   const lossPct = Math.min(Math.max(inputs.packagingLossPct, 0), 100);
-  const packagedL = Math.max(r.batchSizeL, 0) * (1 - lossPct / 100);
-  // Solo se cuentan envases llenos.
-  const units = pkg && pkg.volumeMl > 0 ? Math.floor((packagedL * 1000) / pkg.volumeMl + 1e-9) : 0;
-  if (pkg && units > 0) {
-    const unitLabel = units === 1 ? 'pza' : 'pzas';
-    if (pkg.containerPrice > 0) priced('envasado', pkg.name, units, unitLabel, pkg.containerPrice, 'pza', units);
-    if (pkg.closurePrice > 0) priced('envasado', 'Tapas / corcholatas', units, unitLabel, pkg.closurePrice, 'pza', units);
-    if (pkg.labelPrice > 0) priced('envasado', 'Etiquetas', units, unitLabel, pkg.labelPrice, 'pza', units);
+  const availableL = Math.max(r.batchSizeL, 0) * (1 - lossPct / 100);
+  const used = new Map<string, { pkg: PackageOption; count: number }>();
+  for (const f of fillsOf(inputs, availableL, prices.packages)) {
+    const pkg = prices.packages.find((p) => p.id === f.packageId);
+    const count = Math.max(Math.floor(f.count || 0), 0);
+    if (!pkg || count <= 0) continue;
+    const prev = used.get(pkg.id);
+    if (prev) prev.count += count;
+    else used.set(pkg.id, { pkg, count });
   }
+  const formatBase = [...used.values()].map(({ pkg, count }) => {
+    const unitLabel = count === 1 ? 'pza' : 'pzas';
+    const before = lines.length;
+    if (pkg.containerPrice > 0) priced('envasado', pkg.name, count, unitLabel, pkg.containerPrice, 'pza', count);
+    if (pkg.closurePrice > 0) priced('envasado', `Tapas · ${pkg.name}`, count, unitLabel, pkg.closurePrice, 'pza', count);
+    if (pkg.labelPrice > 0) priced('envasado', `Etiquetas · ${pkg.name}`, count, unitLabel, pkg.labelPrice, 'pza', count);
+    const packagingCost = lines.slice(before).reduce((sum, l) => sum + l.cost, 0);
+    return { pkg, count, liters: (count * Math.max(pkg.volumeMl, 0)) / 1000, packagingCost };
+  });
+  const packagedL = formatBase.reduce((sum, f) => sum + f.liters, 0);
+  const units = formatBase.reduce((sum, f) => sum + f.count, 0);
 
   for (const e of inputs.extras) {
     if (e.name.trim() || e.cost) priced('otros', e.name || 'Otro', 1, '', e.cost, 'lote', 1);
@@ -219,15 +268,26 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
   for (const l of lines) byCategory[l.category] += l.cost;
   const total = lines.reduce((s, l) => s + l.cost, 0);
 
+  // La cerveza se reparte entre los litros envasados; si aún no hay plan, entre los disponibles.
+  const baseL = packagedL > 0 ? packagedL : availableL;
+  const liquidPerLiter = baseL > 0 ? (total - byCategory.envasado) / baseL : 0;
+  const formats: FormatCost[] = formatBase.map((f) => {
+    const unitL = Math.max(f.pkg.volumeMl, 0) / 1000;
+    const perUnit = liquidPerLiter * unitL + f.packagingCost / f.count;
+    return { package: f.pkg, count: f.count, liters: f.liters, packagingCost: f.packagingCost, perUnit, perLiter: unitL > 0 ? perUnit / unitL : 0 };
+  });
+
   return {
     lines,
     byCategory,
     total,
+    availableL,
     packagedL,
-    package: pkg,
+    unassignedL: availableL - packagedL,
+    formats,
     units,
-    perLiter: packagedL > 0 ? total / packagedL : 0,
-    perUnit: units > 0 ? total / units : 0,
+    perLiter: baseL > 0 ? total / baseL : 0,
+    liquidPerLiter,
     missingPrices: lines.filter((l) => l.missingPrice).map((l) => l.name),
   };
 }

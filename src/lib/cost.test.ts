@@ -18,6 +18,8 @@ const prices = (): PriceBook => ({
   packages: [
     { id: 'b355', name: 'Botella 355', volumeMl: 355, containerPrice: 6, closurePrice: 0.5, labelPrice: 2 },
     { id: 'barril', name: 'Barril', volumeMl: 19000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
+    { id: 'barril-20', name: 'Barril 20 L', volumeMl: 20000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
+    { id: 'b500', name: 'Botella 500', volumeMl: 500, containerPrice: 8, closurePrice: 0.5, labelPrice: 1.5 },
   ],
 });
 
@@ -117,13 +119,38 @@ describe('servicios, envasado y otros', () => {
   });
   it('descuenta las pérdidas al envasar', () => {
     const c = run(recipe({ packagingLossPct: 10 }));
-    expect(c.packagedL).toBeCloseTo(18, 6);
+    expect(c.availableL).toBeCloseTo(18, 6);
     expect(c.units).toBe(50); // 18 000 / 355 = 50.7
   });
   it('un barril retornable no suma costo de envase', () => {
     const c = run(recipe({ packageId: 'barril' }));
     expect(c.units).toBe(1);
     expect(c.byCategory.envasado).toBe(0);
+  });
+  it('reparte el lote entre barriles y botellas de varios tamaños', () => {
+    const r = recipe({ fills: [{ packageId: 'barril-20', count: 0 }, { packageId: 'b355', count: 20 }, { packageId: 'b500', count: 10 }] });
+    r.batchSizeL = 40;
+    r.cost!.fills![0].count = 1;
+    const c = run(r);
+    expect(c.packagedL).toBeCloseTo(20 + 7.1 + 5, 6);
+    expect(c.unassignedL).toBeCloseTo(40 - 32.1, 6);
+    expect(c.units).toBe(31);
+    expect(c.byCategory.envasado).toBeCloseTo(20 * 8.5 + 10 * 10, 6);
+    const keg = c.formats.find((f) => f.package.id === 'barril-20')!;
+    expect(keg.perUnit).toBeCloseTo(c.liquidPerLiter * 20, 6);
+    const b500 = c.formats.find((f) => f.package.id === 'b500')!;
+    expect(b500.perUnit).toBeCloseTo(c.liquidPerLiter * 0.5 + 10, 6);
+    // Lo envasado suma el total del lote.
+    expect(c.formats.reduce((s, f) => s + f.perUnit * f.count, 0)).toBeCloseTo(c.total, 6);
+  });
+  it('avisa con litros negativos si el plan pide más de lo que hay', () => {
+    const c = run(recipe({ fills: [{ packageId: 'barril-20', count: 2 }] }));
+    expect(c.unassignedL).toBeCloseTo(-20, 6);
+  });
+  it('sin plan de envasado no cobra envases y reparte entre los litros disponibles', () => {
+    const c = run(recipe({ fills: [] }));
+    expect(c.byCategory.envasado).toBe(0);
+    expect(c.perLiter).toBeCloseTo(c.total / 20, 6);
   });
   it('otros gastos se suman tal cual', () => {
     expect(run(recipe({ extras: [{ name: 'CO₂', cost: 45 }] })).byCategory.otros).toBe(45);
@@ -135,13 +162,13 @@ describe('totales', () => {
     const c = run(recipe({ electricityKwh: 10 }));
     const expected = 240 + 150 + 100 + 30 + 56 * 8.5;
     expect(c.total).toBeCloseTo(expected, 6);
-    expect(c.perLiter).toBeCloseTo(expected / 20, 6);
-    expect(c.perUnit).toBeCloseTo(expected / 56, 6);
+    expect(c.perLiter).toBeCloseTo(expected / (56 * 0.355), 6); // solo lo que cabe en envases llenos
+    expect(c.formats[0].perUnit).toBeCloseTo((expected - 56 * 8.5) / (56 * 0.355) * 0.355 + 8.5, 6);
   });
   it('sin litros envasados no divide entre cero', () => {
     const c = run(recipe({ packagingLossPct: 100 }));
     expect(c.perLiter).toBe(0);
-    expect(c.perUnit).toBe(0);
+    expect(c.formats).toEqual([]);
   });
   it('una receta vieja sin datos de costeo usa los valores por defecto', () => {
     const r = recipe();
