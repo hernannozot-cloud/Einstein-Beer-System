@@ -45,7 +45,37 @@ export interface PriceBook {
   electricityPerKwh: number;
   waterPerM3: number;
   gasPerKg: number;
+  /** Precio por kg de CO₂ (opcional en listas guardadas viejas). */
+  co2PerKg?: number;
   packages: PackageOption[];
+}
+
+export interface CarbonationInputs {
+  /** Volúmenes de CO₂ objetivo en la cerveza terminada. */
+  targetVolumes: number;
+  /** Temperatura más alta de la cerveza después de fermentar: fija el CO₂ que ya trae disuelto. */
+  beerTempC: number;
+  /** Cuántas veces el CO₂ teórico se gasta de verdad (purgas, piedra, contrapresión, fugas). */
+  usageFactor: number;
+}
+
+export const DEFAULT_CARBONATION: CarbonationInputs = { targetVolumes: 2.5, beerTempC: 20, usageFactor: 2 };
+
+/** g de CO₂ por litro de cerveza por cada volumen (densidad del CO₂ a 0 °C y 1 atm). */
+export const CO2_G_PER_L_PER_VOLUME = 1.977;
+
+/** Volúmenes de CO₂ que la cerveza conserva tras fermentar a esa temperatura, a presión atmosférica. */
+export function residualCo2Volumes(tempC: number): number {
+  const f = tempC * 1.8 + 32;
+  return Math.max(3.0378 - 0.050062 * f + 0.00026555 * f * f, 0);
+}
+
+/** CO₂ para carbonatar `liters` en unitanque: teórico (disuelto) y lo que realmente se gasta. */
+export function carbonationCo2Kg(liters: number, c: CarbonationInputs) {
+  const residual = residualCo2Volumes(c.beerTempC);
+  const volumesToAdd = Math.max(c.targetVolumes - residual, 0);
+  const theoreticalKg = (volumesToAdd * CO2_G_PER_L_PER_VOLUME * Math.max(liters, 0)) / 1000;
+  return { residual, volumesToAdd, theoreticalKg, realKg: theoreticalKg * Math.max(c.usageFactor, 0) };
 }
 
 /** Una fila del plan de envasado: formato y cuántas piezas se llenan. */
@@ -83,6 +113,8 @@ export interface RecipeCostInputs {
   packageId: string;
   /** Cuántos envases de cada formato se llenan (barriles, botellas, growlers). Sin esto = todo en `packageId`. */
   fills?: PackageFill[];
+  /** Carbonatación forzada en unitanque. Sin esto no se cobra CO₂. */
+  carbonation?: CarbonationInputs;
   /** Sales extra cargadas a mano. Las de "Agua y sales" se suman solas (ver waterSaltUses). */
   salts: SaltUse[];
   /** Otros gastos del lote: clarificantes, CO₂, sanitizante… */
@@ -131,7 +163,7 @@ export interface CostLine {
   /** true si el ingrediente no tiene precio en la lista (cuenta como 0). */
   missingPrice: boolean;
   /** Campo de la lista de precios con un solo valor (ej. ácido láctico), si el precio no vive en una tabla por nombre. */
-  priceField?: 'lacticAcidPerL';
+  priceField?: 'lacticAcidPerL' | 'co2PerKg';
 }
 
 /** Resultado por formato de envase. */
@@ -234,6 +266,14 @@ export function computeCost(r: Recipe, inputs: RecipeCostInputs, prices: PriceBo
   utility('Energía eléctrica', inputs.electricityKwh, 'kWh', prices.electricityPerKwh, 'kWh', inputs.electricityKwh);
   utility('Agua', inputs.waterL, 'L', prices.waterPerM3, 'm³', inputs.waterL / 1000);
   utility('Gas', inputs.gasKg, 'kg', prices.gasPerKg, 'kg', inputs.gasKg);
+  if (inputs.carbonation) {
+    // Se carbonata todo lo que entra al unitanque (el lote al fermentador).
+    const { realKg } = carbonationCo2Kg(r.batchSizeL, inputs.carbonation);
+    if (realKg > 0) {
+      priced('servicios', 'CO₂ de carbonatación (unitanque)', realKg, 'kg', prices.co2PerKg, 'kg', realKg);
+      lines[lines.length - 1].priceField = 'co2PerKg';
+    }
+  }
 
   const lossPct = Math.min(Math.max(inputs.packagingLossPct, 0), 100);
   const availableL = Math.max(r.batchSizeL, 0) * (1 - lossPct / 100);

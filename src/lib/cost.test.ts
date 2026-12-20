@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCost, costInputsOf, waterSaltUses, DEFAULT_COST_INPUTS, findPrice, formatMoney, type PriceBook, type RecipeCostInputs } from './cost';
+import { carbonationCo2Kg, residualCo2Volumes, computeCost, costInputsOf, waterSaltUses, DEFAULT_COST_INPUTS, findPrice, formatMoney, type PriceBook, type RecipeCostInputs } from './cost';
 import { defaultPriceBook } from './priceBook';
 import { scaleRecipe } from './scale';
 import type { Recipe } from './types';
@@ -15,6 +15,7 @@ const prices = (): PriceBook => ({
   electricityPerKwh: 3,
   waterPerM3: 40,
   gasPerKg: 20,
+  co2PerKg: 40,
   packages: [
     { id: 'b355', name: 'Botella 355', volumeMl: 355, containerPrice: 6, closurePrice: 0.5, labelPrice: 2 },
     { id: 'barril', name: 'Barril', volumeMl: 19000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
@@ -151,6 +152,22 @@ describe('servicios, envasado y otros', () => {
     const c = run(recipe({ fills: [] }));
     expect(c.byCategory.envasado).toBe(0);
     expect(c.perLiter).toBeCloseTo(c.total / 20, 6);
+  });
+  it('CO₂ residual: ~0.86 vol a 20 °C y más en frío', () => {
+    expect(residualCo2Volumes(20)).toBeCloseTo(0.86, 2);
+    expect(residualCo2Volumes(2)).toBeGreaterThan(1.5);
+  });
+  it('cobra el CO₂ de carbonatar en unitanque con el factor de consumo', () => {
+    const carbonation = { targetVolumes: 2.5, beerTempC: 20, usageFactor: 2 };
+    const kg = carbonationCo2Kg(20, carbonation);
+    expect(kg.theoreticalKg).toBeCloseTo((2.5 - residualCo2Volumes(20)) * 1.977 * 20 / 1000, 6);
+    expect(kg.realKg).toBeCloseTo(kg.theoreticalKg * 2, 6);
+    const c = run(recipe({ carbonation }));
+    expect(c.byCategory.servicios).toBeCloseTo(kg.realKg * 40, 6);
+  });
+  it('sin carbonatación o ya sobrecarbonatada no cobra CO₂', () => {
+    expect(run(recipe()).byCategory.servicios).toBe(0);
+    expect(carbonationCo2Kg(20, { targetVolumes: 0.5, beerTempC: 20, usageFactor: 2 }).realKg).toBe(0);
   });
   it('otros gastos se suman tal cual', () => {
     expect(run(recipe({ extras: [{ name: 'CO₂', cost: 45 }] })).byCategory.otros).toBe(45);
