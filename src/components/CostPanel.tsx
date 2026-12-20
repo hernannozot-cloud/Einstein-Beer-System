@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { HopVariety, Malt, Recipe, YeastStrain } from '../lib/types';
 import { DRY_BRICK_G, findYeast } from '../lib/yeasts';
 import {
-  computeCost, costInputsOf, DRY_YEAST_PACK_G, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
-  type CostCategory, type CostLine, type PackageOption, type PriceBook, type RecipeCostInputs,
+  computeCost, costInputsOf, DRY_YEAST_PACK_G, fillsOf, formatMoney, waterSaltUses, WATER_SALT_PRICE_NAMES,
+  type CostCategory, type CostLine, type PackageFill, type PackageOption, type PriceBook, type RecipeCostInputs,
 } from '../lib/cost';
 import { CURRENCIES, loadPriceBook, SALTS, savePriceBook } from '../lib/priceBook';
 import { NumField } from './NumField';
@@ -112,9 +112,21 @@ export function CostPanel({
     });
   };
 
-  const pkg = c.package;
-  const setPkg = (patch: Partial<PackageOption>) =>
-    setPrices((p) => ({ ...p, packages: p.packages.map((x) => (x.id === inputs.packageId ? { ...x, ...patch } : x)) }));
+  const fills = fillsOf(inputs, c.availableL, prices.packages);
+  const setFills = (f: PackageFill[]) => set({ fills: f });
+  const setFill = (i: number, patch: Partial<PackageFill>) => setFills(fills.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const pkgOf = (id: string) => prices.packages.find((p) => p.id === id);
+  /** Piezas que caben en lo que sobra, contando las que esta fila ya tiene. */
+  const fitRest = (i: number) => {
+    const pkg = pkgOf(fills[i].packageId);
+    if (!pkg || pkg.volumeMl <= 0) return;
+    const otherL = fills.reduce((sum, f, j) => (j === i ? sum : sum + (Math.max(Math.floor(f.count || 0), 0) * (pkgOf(f.packageId)?.volumeMl ?? 0)) / 1000), 0);
+    setFill(i, { count: Math.max(Math.floor(((c.availableL - otherL) * 1000) / pkg.volumeMl + 1e-9), 0) });
+  };
+  const setPkg = (id: string, patch: Partial<PackageOption>) =>
+    setPrices((p) => ({ ...p, packages: p.packages.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const usedPkgs = prices.packages.filter((p) => fills.some((f) => f.packageId === p.id));
+  const fmtL = (l: number) => l.toLocaleString('es-MX', { maximumFractionDigits: 1 });
 
   const ingredientLines = c.lines.filter((l) => PRICE_TABLE[l.category]);
   const priceInput = (l: CostLine) => {
@@ -141,13 +153,15 @@ export function CostPanel({
         <div className="metric">
           <div className="metric-label">Por litro envasado</div>
           <div className="metric-value">{money(c.perLiter)}</div>
-          <div className="metric-range">{c.packagedL.toFixed(1)} L envasados</div>
+          <div className="metric-range">{fmtL(c.packagedL)} de {fmtL(c.availableL)} L envasados</div>
         </div>
-        <div className="metric">
-          <div className="metric-label">Por {pkg ? pkg.name : 'envase'}</div>
-          <div className="metric-value">{c.units ? money(c.perUnit) : '—'}</div>
-          <div className="metric-range">{c.units} envases llenos</div>
-        </div>
+        {c.formats.map((f) => (
+          <div className="metric" key={f.package.id}>
+            <div className="metric-label">Por {f.package.name}</div>
+            <div className="metric-value">{money(f.perUnit)}</div>
+            <div className="metric-range">{f.count} pzas · {money(f.perLiter)}/L</div>
+          </div>
+        ))}
         {(['malta', 'lupulo'] as CostCategory[]).map((k) => (
           <div className="metric" key={k}>
             <div className="metric-label">{CATEGORY_LABEL[k]}</div>
@@ -235,19 +249,74 @@ export function CostPanel({
 
       <h3>Envasado</h3>
       <div className="grid">
-        <label>Envase
-          <select value={inputs.packageId} onChange={(e) => set({ packageId: e.target.value })}>
-            {prices.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
         <label>Pérdidas al envasar (%)<NumField value={inputs.packagingLossPct} onChange={(v) => set({ packagingLossPct: v })} /></label>
-        {pkg && <>
-          <label>Volumen (mL)<NumField value={pkg.volumeMl} onChange={(v) => setPkg({ volumeMl: v })} /></label>
-          <label>Precio del envase<NumField value={pkg.containerPrice} onChange={(v) => setPkg({ containerPrice: v })} /></label>
-          <label>Precio de tapa<NumField value={pkg.closurePrice} onChange={(v) => setPkg({ closurePrice: v })} /></label>
-          <label>Precio de etiqueta<NumField value={pkg.labelPrice} onChange={(v) => setPkg({ labelPrice: v })} /></label>
-        </>}
       </div>
+      <p className="hint">
+        Quedan {fmtL(c.availableL)} L para envasar ({r.batchSizeL} L al fermentador menos {inputs.packagingLossPct} % de pérdidas).
+        Reparte esos litros entre barriles y botellas.
+      </p>
+      <table>
+        <thead><tr><th>Formato</th><th>Piezas</th><th>Litros</th><th>Costo por pieza</th><th /></tr></thead>
+        <tbody>
+          {fills.map((f, i) => {
+            const pkg = pkgOf(f.packageId);
+            const fc = c.formats.find((x) => x.package.id === f.packageId);
+            const liters = pkg ? (Math.max(Math.floor(f.count || 0), 0) * pkg.volumeMl) / 1000 : 0;
+            return (
+              <tr key={i}>
+                <td>
+                  <select value={f.packageId} onChange={(e) => setFill(i, { packageId: e.target.value })}>
+                    {!pkg && <option value={f.packageId}>(envase borrado)</option>}
+                    {prices.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </td>
+                <td><NumField value={f.count} onChange={(v) => setFill(i, { count: Math.max(Math.floor(v), 0) })} /></td>
+                <td className="num">{fmtL(liters)} L</td>
+                <td className="num">{fc ? money(fc.perUnit) : '—'}</td>
+                <td>
+                  <button onClick={() => fitRest(i)} title="Llenar con este formato todo lo que falta">Llenar el resto</button>
+                  <button className="icon" aria-label="Quitar" onClick={() => setFills(fills.filter((_, j) => j !== i))}>×</button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <select value="" onChange={(e) => e.target.value && setFills([...fills, { packageId: e.target.value, count: 0 }])}>
+        <option value="">+ Agregar formato (barril, botella, growler)…</option>
+        {prices.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      {c.unassignedL < -0.05 && (
+        <p className="warn-text">
+          El plan pide {fmtL(c.packagedL)} L y solo hay {fmtL(c.availableL)} L: sobran {fmtL(-c.unassignedL)} L de envases.
+        </p>
+      )}
+      {c.unassignedL > 0.05 && fills.length > 0 && (
+        <p className="hint">
+          Quedan {fmtL(c.unassignedL)} L sin envasar. El costo por litro y por pieza se calcula solo sobre lo envasado,
+          así que la cerveza que no se envasa encarece lo demás.
+        </p>
+      )}
+      {usedPkgs.length > 0 && (
+        <table>
+          <thead><tr><th>Precios por pieza</th><th>Volumen (mL)</th><th>Envase</th><th>Tapa</th><th>Etiqueta</th></tr></thead>
+          <tbody>
+            {usedPkgs.map((p) => (
+              <tr key={p.id}>
+                <td>{p.name}</td>
+                <td><NumField value={p.volumeMl} onChange={(v) => setPkg(p.id, { volumeMl: v })} /></td>
+                <td><NumField value={p.containerPrice} onChange={(v) => setPkg(p.id, { containerPrice: v })} /></td>
+                <td><NumField value={p.closurePrice} onChange={(v) => setPkg(p.id, { closurePrice: v })} /></td>
+                <td><NumField value={p.labelPrice} onChange={(v) => setPkg(p.id, { labelPrice: v })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="hint">
+        Barriles retornables y growlers que trae el cliente van con envase en 0; si quieres cargar lavado, CO₂ o el
+        desgaste del barril, ponlo en "Envase". El costo por pieza = cerveza ({money(c.liquidPerLiter)}/L) × volumen + envase, tapa y etiqueta.
+      </p>
 
       <h3>Otros gastos del lote</h3>
       <table>

@@ -78,9 +78,14 @@ export function defaultPriceBook(): PriceBook {
     gasPerKg: 20,
     packages: [
       { id: 'botella-355', name: 'Botella ámbar 355 mL', volumeMl: 355, containerPrice: 6, closurePrice: 0.5, labelPrice: 2 },
+      { id: 'botella-500', name: 'Botella ámbar 500 mL', volumeMl: 500, containerPrice: 8, closurePrice: 0.5, labelPrice: 2.5 },
+      { id: 'growler-64', name: 'Growler 64 oz (1.89 L)', volumeMl: 1893, containerPrice: 0, closurePrice: 5, labelPrice: 3 },
       { id: 'botella-650', name: 'Botella ámbar 650 mL', volumeMl: 650, containerPrice: 9, closurePrice: 0.5, labelPrice: 2.5 },
       { id: 'lata-355', name: 'Lata 355 mL', volumeMl: 355, containerPrice: 5, closurePrice: 1, labelPrice: 2 },
       { id: 'lata-473', name: 'Lata 473 mL', volumeMl: 473, containerPrice: 6, closurePrice: 1, labelPrice: 2.5 },
+      { id: 'barril-20', name: 'Barril 20 L (retornable)', volumeMl: 20000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
+      { id: 'barril-30', name: 'Barril 30 L (retornable)', volumeMl: 30000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
+      { id: 'barril-60', name: 'Barril 60 L (retornable)', volumeMl: 60000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
       { id: 'barril-19', name: 'Barril 19 L (retornable)', volumeMl: 19000, containerPrice: 0, closurePrice: 0, labelPrice: 0 },
     ],
   };
@@ -100,7 +105,10 @@ export function loadPriceBook(): PriceBook {
       hopsPerKg: { ...base.hopsPerKg, ...saved.hopsPerKg },
       yeastPerPack: { ...base.yeastPerPack, ...saved.yeastPerPack },
       saltsPerKg: { ...base.saltsPerKg, ...saved.saltsPerKg },
-      packages: saved.packages?.length ? saved.packages : base.packages,
+      // Los envases guardados mandan; los formatos nuevos de la lista de ejemplo se agregan al final.
+      packages: saved.packages?.length
+        ? [...saved.packages, ...base.packages.filter((b) => !saved.packages!.some((s) => s.id === b.id))]
+        : base.packages,
     };
   } catch {
     return base;
